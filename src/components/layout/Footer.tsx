@@ -99,11 +99,21 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5 text-sm">
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-slate-600 dark:text-slate-400" />
-                <span>support@rvgroupltd.com</span>
+                <a
+                  href="mailto:rvgroupltd01@gmail.com"
+                  className="transition hover:text-black dark:hover:text-white"
+                >
+                  rvgroupltd01@gmail.com
+                </a>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-slate-600 dark:text-slate-400" />
-                <span>+91 98765 43210</span>
+                <a
+                  href="tel:+917211111553"
+                  className="transition hover:text-black dark:hover:text-white"
+                >
+                  +91 7211111553
+                </a>
               </li>
               <li className="text-xs text-slate-400 pt-2">
                 Mon - Sat: 9:00 AM - 7:00 PM IST
