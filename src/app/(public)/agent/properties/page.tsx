@@ -22,6 +22,7 @@ import {
   ExternalLink,
   RefreshCw,
   X,
+  Pencil,
 } from 'lucide-react';
 
 export default function AgentPropertiesPage() {
@@ -339,6 +340,14 @@ export default function AgentPropertiesPage() {
                     </div>
 
                     <div className="flex items-center gap-3">
+                      <Link
+                        href={`/agent/properties/${property._id}/edit`}
+                        className="flex items-center gap-1 text-slate-600 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </Link>
+
                       {/* View Link */}
                       {property.visibility === 'private' && property.shareToken ? (
                         <Link

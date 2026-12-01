@@ -84,7 +84,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/admin" className="transition hover:text-black dark:hover:text-white">
+                <Link href="/admin/dashboard" className="transition hover:text-black dark:hover:text-white">
                   Admin Moderation
                 </Link>
               </li>

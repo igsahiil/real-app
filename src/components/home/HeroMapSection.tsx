@@ -29,6 +29,7 @@ export function HeroMapSection() {
   const [category, setCategory] = useState<string>('');
   const [city, setCity] = useState<string>('Ahmedabad');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [showFiltersModal, setShowFiltersModal] = useState(false);
   const [bedrooms, setBedrooms] = useState<string>('');
   const [priceRange, setPriceRange] = useState<string>('');
@@ -56,32 +57,50 @@ export function HeroMapSection() {
     }
   }, []);
 
-  const fetchProperties = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.set('limit', '80');
-      if (listingType) params.set('listingType', listingType);
-      if (category) params.set('category', category);
-      if (city) params.set('city', city);
-      if (searchQuery) params.set('q', searchQuery);
-      if (bedrooms) params.set('bedrooms', bedrooms);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
-      const { minPrice, maxPrice } = getPriceBounds(priceRange);
-      if (minPrice) params.set('minPrice', minPrice);
-      if (maxPrice) params.set('maxPrice', maxPrice);
+  const fetchProperties = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams();
+        params.set('limit', '80');
+        params.set('view', 'map');
+        if (listingType) params.set('listingType', listingType);
+        if (category) params.set('category', category);
+        if (city) params.set('city', city);
+        if (debouncedSearch) params.set('q', debouncedSearch);
+        if (bedrooms) params.set('bedrooms', bedrooms);
 
-      const res = await api.get(`/api/v1/properties?${params.toString()}`);
-      setProperties(res.data.data || []);
-    } catch {
-      setProperties([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [listingType, category, city, searchQuery, priceRange, bedrooms, getPriceBounds]);
+        const { minPrice, maxPrice } = getPriceBounds(priceRange);
+        if (minPrice) params.set('minPrice', minPrice);
+        if (maxPrice) params.set('maxPrice', maxPrice);
+
+        const res = await api.get(`/api/v1/properties?${params.toString()}`, { signal });
+        setProperties(res.data.data || []);
+      } catch (err: unknown) {
+        if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === 'ERR_CANCELED') {
+          return;
+        }
+        setProperties([]);
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [listingType, category, city, debouncedSearch, priceRange, bedrooms, getPriceBounds]
+  );
 
   useEffect(() => {
-    fetchProperties();
+    const controller = new AbortController();
+    fetchProperties(controller.signal);
+    return () => controller.abort();
   }, [fetchProperties]);
 
   const handleResetFilters = () => {
