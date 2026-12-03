@@ -25,7 +25,7 @@ export function Footer() {
               </div>
             </Link>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Verified, high-yield residential, commercial, and land properties backed by licensed agents, comprehensive legal governance, and multi-tier moderation.
+              Verified residential, commercial, and land properties across Gujarat and Mumbai.
             </p>
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <MapPin className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
@@ -81,11 +81,6 @@ export function Footer() {
               <li>
                 <Link href="/login" className="transition hover:text-black dark:hover:text-white">
                   Agent Portal Login
-                </Link>
-              </li>
-              <li>
-                <Link href="/admin/dashboard" className="transition hover:text-black dark:hover:text-white">
-                  Admin Moderation
                 </Link>
               </li>
             </ul>

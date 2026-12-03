@@ -101,13 +101,13 @@ export default function HomePage() {
           <div className="max-w-xl">
             <div className="flex items-center gap-2 text-zinc-300">
               <ShieldCheck className="h-5 w-5" />
-              <span className="text-sm font-semibold uppercase tracking-wider">Multi-Tier Verification</span>
+              <span className="text-sm font-semibold uppercase tracking-wider">Verified Agents</span>
             </div>
             <h3 className="mt-3 text-3xl font-black tracking-tight">
-              Are you a licensed broker or agency?
+              Are you a real estate agent or broker?
             </h3>
             <p className="mt-2 text-sm text-zinc-300">
-              Join the RV Group Ltd verified agent network. Gain access to genuine leads, priority listing indexing, and a modern lead management pipeline.
+              Join RV Group Ltd to list your properties and connect with genuine buyers and renters.
             </p>
           </div>
           <div className="mt-6 flex items-center gap-4 lg:mt-0">

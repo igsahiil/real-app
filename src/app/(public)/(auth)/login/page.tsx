@@ -21,9 +21,7 @@ export default function LoginPage() {
 
     try {
       const data = await login(email, password);
-      if (data.user.role === 'admin') {
-        router.push('/admin/agents');
-      } else if (data.user.role === 'agent') {
+      if (data.user.role === 'agent') {
         router.push('/agent/properties');
       } else {
         router.push('/');
@@ -50,7 +48,7 @@ export default function LoginPage() {
             Sign in to your account
           </h2>
           <p className="mt-1.5 text-xs text-slate-500">
-            Access listings, management tools, and inquiry inboxes
+            Manage your saved properties and inquiries
           </p>
         </div>
         {error && (

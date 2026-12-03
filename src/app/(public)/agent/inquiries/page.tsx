@@ -27,6 +27,7 @@ export default function AgentInquiriesPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchInquiries = useCallback(async () => {
     setLoading(true);
@@ -49,12 +50,13 @@ export default function AgentInquiriesPage() {
 
   const handleUpdateStatus = async (id: string, newStatus: 'contacted' | 'closed') => {
     setActionLoading(id);
+    setActionError(null);
     try {
       await api.patch(`/api/v1/agent/inquiries/${id}/status`, { status: newStatus });
       fetchInquiries();
     } catch (err: unknown) {
       const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message: string }).message) : 'Update failed';
-      alert(msg);
+      setActionError(msg);
     } finally {
       setActionLoading(null);
     }
@@ -62,6 +64,14 @@ export default function AgentInquiriesPage() {
 
   return (
     <div className="container mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {actionError && (
+        <div className="mb-4 flex items-center justify-between rounded-xl bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="ml-3 font-bold">
+            ×
+          </button>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

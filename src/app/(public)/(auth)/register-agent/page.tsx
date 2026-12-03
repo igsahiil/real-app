@@ -50,7 +50,7 @@ export default function RegisterAgentPage() {
             Apply for Agent Onboarding
           </h2>
           <p className="mt-1.5 text-xs text-slate-500">
-            Join the verified broker directory. Accounts are reviewed by platform administrators before listing privileges activate.
+            Join our verified agent network. Your profile is reviewed before you can publish listings.
           </p>
         </div>
 

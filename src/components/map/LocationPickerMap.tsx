@@ -417,7 +417,6 @@ export function LocationPickerMap({
 
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
       return;
     }
     setLocating(true);
@@ -434,7 +433,6 @@ export function LocationPickerMap({
       },
       () => {
         setLocating(false);
-        alert('Could not retrieve your location. Please check browser GPS permissions.');
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );

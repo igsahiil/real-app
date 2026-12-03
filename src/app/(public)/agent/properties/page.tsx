@@ -30,6 +30,7 @@ export default function AgentPropertiesPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Share Token Modal State
   const [shareModalProperty, setShareModalProperty] = useState<Property | null>(null);
@@ -58,8 +59,9 @@ export default function AgentPropertiesPage() {
   }, [fetchProperties]);
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this listing?')) return;
+    if (!confirm('Delete this listing?')) return;
     setDeleteLoading(id);
+    setActionError(null);
     try {
       await api.delete(`/api/v1/agent/properties/${id}`);
       fetchProperties();
@@ -68,7 +70,7 @@ export default function AgentPropertiesPage() {
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message: string }).message)
           : 'Delete failed';
-      alert(msg);
+      setActionError(msg);
     } finally {
       setDeleteLoading(null);
     }
@@ -76,6 +78,7 @@ export default function AgentPropertiesPage() {
 
   const handleToggleVisibility = async (property: Property) => {
     const nextVisibility = property.visibility === 'private' ? 'public' : 'private';
+    setActionError(null);
     try {
       await api.patch(`/api/v1/agent/properties/${property._id}/visibility`, {
         visibility: nextVisibility,
@@ -86,12 +89,13 @@ export default function AgentPropertiesPage() {
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message: string }).message)
           : 'Failed to update visibility';
-      alert(msg);
+      setActionError(msg);
     }
   };
 
   const handleGenerateShareToken = async (propertyId: string) => {
     setShareLoading(true);
+    setActionError(null);
     try {
       const res = await api.post(`/api/v1/agent/properties/${propertyId}/share-token`, {
         expiresInDays,
@@ -111,17 +115,18 @@ export default function AgentPropertiesPage() {
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message: string }).message)
           : 'Failed to generate share link';
-      alert(msg);
+      setActionError(msg);
     } finally {
       setShareLoading(false);
     }
   };
 
   const handleRevokeShareToken = async (propertyId: string) => {
-    if (!confirm('Revoking this link will immediately prevent anyone with the current URL from viewing this listing. Continue?')) {
+    if (!confirm('Revoke this private link?')) {
       return;
     }
     setShareLoading(true);
+    setActionError(null);
     try {
       await api.delete(`/api/v1/agent/properties/${propertyId}/share-token`);
       if (shareModalProperty) {
@@ -138,7 +143,7 @@ export default function AgentPropertiesPage() {
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message: string }).message)
           : 'Failed to revoke share link';
-      alert(msg);
+      setActionError(msg);
     } finally {
       setShareLoading(false);
     }
@@ -161,6 +166,14 @@ export default function AgentPropertiesPage() {
   return (
     <div className="container mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
+      {actionError && (
+        <div className="mb-4 flex items-center justify-between rounded-xl bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="ml-3 font-bold">
+            ×
+          </button>
+        </div>
+      )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">

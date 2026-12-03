@@ -31,9 +31,8 @@ export default function FavoritesPage() {
     try {
       await api.delete(`/api/v1/favorites/${id}`);
       setFavorites((prev) => prev.filter((p) => p._id !== id));
-    } catch (err: unknown) {
-      const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message: string }).message) : 'Removal failed';
-      alert(msg);
+    } catch {
+      // Ignore transient removal error
     }
   };
 

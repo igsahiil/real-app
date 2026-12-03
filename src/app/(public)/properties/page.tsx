@@ -50,7 +50,6 @@ function PropertiesContent() {
 
   const handleNearMe = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
       return;
     }
     setLocating(true);
@@ -66,7 +65,6 @@ function PropertiesContent() {
       },
       () => {
         setLocating(false);
-        alert('Could not retrieve your GPS location. Please check browser permissions.');
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
