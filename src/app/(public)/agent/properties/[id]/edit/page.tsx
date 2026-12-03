@@ -7,6 +7,18 @@ import { api } from '@/lib/api';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { reverseGeocode, type PlaceSearchResult, type PolygonAreaResult } from '@/lib/geo';
 import {
+  PROPERTY_SUBTYPES_BY_CATEGORY,
+  AREA_UNITS,
+  LAND_SARAT_OPTIONS,
+  PROPERTY_TITLE_OPTIONS,
+  PROPERTY_CONDITION_OPTIONS,
+  ROAD_DETAILS_OPTIONS,
+  FACING_OPTIONS,
+  SOIL_TYPE_OPTIONS,
+  RESIDENTIAL_COMMERCIAL_AMENITIES,
+  LAND_AMENITIES,
+} from '@/constants/property-options';
+import {
   Building,
   MapPin,
   ListChecks,
@@ -56,6 +68,10 @@ export default function EditPropertyPage() {
     maintenance: 0,
     securityDeposit: 0,
     location: {
+      state: 'Gujarat',
+      district: '',
+      taluka: '',
+      village: '',
       city: '',
       locality: '',
       society: '',
@@ -68,8 +84,18 @@ export default function EditPropertyPage() {
       bedrooms: 3,
       bathrooms: 2,
       carpetArea: 1500,
+      totalArea: 1500,
+      areaUnit: 'Square Feet',
       plotArea: undefined as number | undefined,
       furnishing: 'semi',
+      propertyCondition: 'New / Fresh Construction',
+      landSarat: 'NA (Non-Agricultural)',
+      propertyTitleStatus: 'Title Clear / Available',
+      surveyNo: '',
+      tpFpDetails: '',
+      roadDetails: 'TP 18m Road',
+      facing: 'East',
+      soilType: '',
     },
     amenities: [] as string[],
     images: [] as { url: string; isCover: boolean }[],
@@ -107,6 +133,10 @@ export default function EditPropertyPage() {
           maintenance: p.maintenance || 0,
           securityDeposit: p.securityDeposit || 0,
           location: {
+            state: p.location?.state || 'Gujarat',
+            district: p.location?.district || '',
+            taluka: p.location?.taluka || '',
+            village: p.location?.village || p.location?.locality || '',
             city: p.location?.city || '',
             locality: p.location?.locality || '',
             society: p.location?.society || '',
@@ -119,8 +149,18 @@ export default function EditPropertyPage() {
             bedrooms: Number(p.details?.bedrooms ?? p.features?.bedrooms ?? 3),
             bathrooms: Number(p.details?.bathrooms ?? p.features?.bathrooms ?? 2),
             carpetArea: Number(p.details?.carpetArea ?? p.features?.carpetArea ?? 1500),
+            totalArea: Number(p.details?.totalArea ?? p.details?.carpetArea ?? p.features?.carpetArea ?? 1500),
+            areaUnit: String(p.details?.areaUnit ?? p.features?.areaUnit ?? 'Square Feet'),
             plotArea: p.details?.plotArea ?? p.features?.plotArea,
             furnishing: String(p.details?.furnishing ?? p.features?.furnishing ?? 'semi'),
+            propertyCondition: String(p.details?.propertyCondition ?? 'New / Fresh Construction'),
+            landSarat: String(p.details?.landSarat ?? 'NA (Non-Agricultural)'),
+            propertyTitleStatus: String(p.details?.propertyTitleStatus ?? 'Title Clear / Available'),
+            surveyNo: String(p.details?.surveyNo ?? ''),
+            tpFpDetails: String(p.details?.tpFpDetails ?? ''),
+            roadDetails: String(p.details?.roadDetails ?? 'TP 18m Road'),
+            facing: String(p.details?.facing ?? 'East'),
+            soilType: String(p.details?.soilType ?? ''),
           },
           amenities: p.amenities || [],
           images: p.images?.length ? p.images : [{ url: '', isCover: true }],
@@ -141,18 +181,8 @@ export default function EditPropertyPage() {
     };
   }, [propertyId]);
 
-  const availableAmenities = [
-    'Swimming Pool',
-    'Gymnasium & Fitness',
-    '24/7 Security & CCTV',
-    'Power Backup',
-    'Clubhouse',
-    'Landscaped Garden',
-    'Children Play Area',
-    'Covered Car Parking',
-    'High-Speed Elevators',
-    'Gated Community',
-  ];
+  const availableAmenities =
+    formData.category === 'plot_land' ? LAND_AMENITIES : RESIDENTIAL_COMMERCIAL_AMENITIES;
 
   const handleAmenityToggle = (amenity: string) => {
     setFormData((prev) => ({
@@ -417,9 +447,9 @@ export default function EditPropertyPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Listing Type</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Listing Type *</label>
                 <select
                   value={formData.listingType}
                   onChange={(e) => setFormData({ ...formData, listingType: e.target.value as 'sale' | 'rent' | 'lease' })}
@@ -431,10 +461,20 @@ export default function EditPropertyPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Category</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Category *</label>
                 <select
                   value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value as 'residential' | 'commercial' | 'plot_land' })}
+                  onChange={(e) => {
+                    const nextCategory = e.target.value as 'residential' | 'commercial' | 'plot_land';
+                    const validSubtypes = PROPERTY_SUBTYPES_BY_CATEGORY[nextCategory];
+                    setFormData({
+                      ...formData,
+                      category: nextCategory,
+                      propertyType: validSubtypes.includes(formData.propertyType)
+                        ? formData.propertyType
+                        : validSubtypes[0],
+                    });
+                  }}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="residential">Residential</option>
@@ -443,13 +483,33 @@ export default function EditPropertyPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Property Type</label>
-                <input
-                  type="text"
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Property Subtype *</label>
+                <select
                   value={formData.propertyType}
                   onChange={(e) => setFormData({ ...formData, propertyType: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
+                >
+                  {PROPERTY_SUBTYPES_BY_CATEGORY[formData.category].map((sub) => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                  {!PROPERTY_SUBTYPES_BY_CATEGORY[formData.category].includes(formData.propertyType) && formData.propertyType && (
+                    <option value={formData.propertyType}>{formData.propertyType}</option>
+                  )}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Condition (Old / New)</label>
+                <select
+                  value={formData.details.propertyCondition}
+                  onChange={(e) =>
+                    setFormData({ ...formData, details: { ...formData.details, propertyCondition: e.target.value } })
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  {PROPERTY_CONDITION_OPTIONS.map((cond) => (
+                    <option key={cond} value={cond}>{cond}</option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -522,9 +582,92 @@ export default function EditPropertyPage() {
               </p>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Government & Cadastral Records */}
+            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-4 dark:border-slate-700/60 dark:bg-[#0E1626]/50">
+              <div className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                Government &amp; Cadastral Records
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Survey No.</label>
+                  <input
+                    type="text"
+                    value={formData.details.surveyNo}
+                    onChange={(e) => setFormData({ ...formData, details: { ...formData.details, surveyNo: e.target.value } })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">TP No. | TP Name | FP No. | FP Area</label>
+                  <input
+                    type="text"
+                    value={formData.details.tpFpDetails}
+                    onChange={(e) => setFormData({ ...formData, details: { ...formData.details, tpFpDetails: e.target.value } })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Road Details</label>
+                  <select
+                    value={formData.details.roadDetails}
+                    onChange={(e) => setFormData({ ...formData, details: { ...formData.details, roadDetails: e.target.value } })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    {ROAD_DETAILS_OPTIONS.map((road) => (
+                      <option key={road} value={road}>{road}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Land / Property Facing</label>
+                  <select
+                    value={formData.details.facing}
+                    onChange={(e) => setFormData({ ...formData, details: { ...formData.details, facing: e.target.value } })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    {FACING_OPTIONS.map((dir) => (
+                      <option key={dir} value={dir}>{dir}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">City</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">State *</label>
+                <input
+                  type="text"
+                  value={formData.location.state}
+                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, state: e.target.value } })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">District *</label>
+                <input
+                  type="text"
+                  value={formData.location.district}
+                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, district: e.target.value } })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Taluka *</label>
+                <input
+                  type="text"
+                  value={formData.location.taluka}
+                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, taluka: e.target.value } })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">City *</label>
                 <input
                   type="text"
                   value={formData.location.city}
@@ -533,28 +676,21 @@ export default function EditPropertyPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Locality / Area</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Village / Locality *</label>
                 <input
                   type="text"
                   value={formData.location.locality}
-                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, locality: e.target.value } })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Society / Project</label>
-                <input
-                  type="text"
-                  value={formData.location.society}
-                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, society: e.target.value } })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      location: { ...formData.location, locality: e.target.value, village: e.target.value },
+                    })
+                  }
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Pincode</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Pin Code *</label>
                 <input
                   type="text"
                   value={formData.location.pincode}
@@ -562,6 +698,16 @@ export default function EditPropertyPage() {
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Society / Project</label>
+              <input
+                type="text"
+                value={formData.location.society}
+                onChange={(e) => setFormData({ ...formData, location: { ...formData.location, society: e.target.value } })}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
             </div>
 
             <div>
@@ -578,7 +724,81 @@ export default function EditPropertyPage() {
 
         {step === 3 && (
           <div className="space-y-6">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Step 3: Specs &amp; Amenities</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Step 3: Specs, Land Tenure &amp; Amenities</h2>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Total Area *</label>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    type="number"
+                    value={formData.details.totalArea || ''}
+                    onChange={(e) => setFormData({ ...formData, details: { ...formData.details, totalArea: Number(e.target.value) } })}
+                    className="w-1/2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                  <select
+                    value={formData.details.areaUnit}
+                    onChange={(e) => setFormData({ ...formData, details: { ...formData.details, areaUnit: e.target.value } })}
+                    className="w-1/2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    {AREA_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>{unit}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Land Sarat (Old / New Tenure)</label>
+                <select
+                  value={formData.details.landSarat}
+                  onChange={(e) => setFormData({ ...formData, details: { ...formData.details, landSarat: e.target.value } })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  {LAND_SARAT_OPTIONS.map((sarat) => (
+                    <option key={sarat} value={sarat}>{sarat}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Property Title Status</label>
+                <select
+                  value={formData.details.propertyTitleStatus}
+                  onChange={(e) => setFormData({ ...formData, details: { ...formData.details, propertyTitleStatus: e.target.value } })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  {PROPERTY_TITLE_OPTIONS.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {formData.category === 'plot_land' ? (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Soil Type</label>
+                <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {SOIL_TYPE_OPTIONS.map((soil) => (
+                    <button
+                      key={soil}
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          details: { ...formData.details, soilType: formData.details.soilType === soil ? '' : soil },
+                        })
+                      }
+                      className={`rounded-xl border p-2.5 text-left text-xs font-semibold transition ${
+                        formData.details.soilType === soil
+                          ? 'border-amber-600 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400'
+                      }`}
+                    >
+                      {soil}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Bedrooms (BHK)</label>
@@ -608,6 +828,7 @@ export default function EditPropertyPage() {
                 />
               </div>
             </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {availableAmenities.map((amenity) => {

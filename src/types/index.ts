@@ -31,6 +31,9 @@ export type PropertyStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'so
 export interface PropertyLocation {
   country: string;
   state: string;
+  district?: string;
+  taluka?: string;
+  village?: string;
   city: string;
   locality: string;
   society?: string;

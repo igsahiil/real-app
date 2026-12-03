@@ -5,6 +5,7 @@ import { formatPrice } from '@/lib/utils';
 import { Property, AgentProfile } from '@/types';
 import { InquiryForm } from '@/components/inquiry/InquiryForm';
 import { PropertyDetailMap } from '@/components/map/PropertyDetailMap';
+import { GovernmentRecordsCard } from '@/components/property/GovernmentRecordsCard';
 
 interface PageProps {
   params: Promise<{ token: string }>;
@@ -227,6 +228,9 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
               </div>
             </div>
           )}
+
+          {/* Government, Cadastral & Land Records */}
+          <GovernmentRecordsCard property={property} />
 
           {/* Walkthrough Video & PDF Brochures */}
           {(property.videoUrl || (property.documents && property.documents.length > 0)) && (
