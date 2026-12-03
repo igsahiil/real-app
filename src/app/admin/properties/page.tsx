@@ -17,14 +17,23 @@ import {
   X,
   AlertCircle,
   MapPin,
+  Lock,
+  Globe,
+  Copy,
+  Check,
+  User as UserIcon,
 } from 'lucide-react';
+
+type PopulatedAgent = { _id?: string; name?: string; email?: string; phone?: string };
 
 export default function AdminPropertiesPage() {
   const [properties, setProperties] = useState<Property[]>([]);
-  const [statusFilter, setStatusFilter] = useState('pending');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'public' | 'private'>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Modals
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
@@ -37,22 +46,67 @@ export default function AdminPropertiesPage() {
   const fetchProperties = useCallback(async () => {
     setLoading(true);
     try {
-      const url =
-        statusFilter === 'all'
-          ? '/api/v1/admin/properties'
-          : `/api/v1/admin/properties?status=${statusFilter}`;
-      const res = await api.get(url);
+      const params = new URLSearchParams();
+      params.set('limit', '100');
+      if (statusFilter !== 'all') params.set('status', statusFilter);
+      if (visibilityFilter !== 'all') params.set('visibility', visibilityFilter);
+      const res = await api.get(`/api/v1/admin/properties?${params.toString()}`);
       setProperties(res.data.data || []);
     } catch {
       setProperties([]);
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, visibilityFilter]);
 
   useEffect(() => {
     fetchProperties();
   }, [fetchProperties]);
+
+  const handleCopyPropertyLink = async (prop: Property) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    try {
+      if (prop.visibility === 'private') {
+        let token = prop.isShareTokenActive ? prop.shareToken : undefined;
+        if (!token) {
+          setActionLoading(prop._id);
+          const res = await api.post(`/api/v1/admin/properties/${prop._id}/share-token`, {
+            expiresInDays: 30,
+          });
+          token = res.data?.data?.shareToken;
+          if (token) {
+            setProperties((prev) =>
+              prev.map((item) =>
+                item._id === prop._id
+                  ? { ...item, shareToken: token, isShareTokenActive: true }
+                  : item
+              )
+            );
+            if (selectedProperty?._id === prop._id) {
+              setSelectedProperty({ ...selectedProperty, shareToken: token, isShareTokenActive: true });
+            }
+          }
+        }
+        if (token) {
+          await navigator.clipboard.writeText(`${origin}/properties/private/${token}`);
+          setCopiedId(prop._id);
+          setTimeout(() => setCopiedId(null), 2000);
+        }
+      } else {
+        await navigator.clipboard.writeText(`${origin}/properties/${prop.slug}`);
+        setCopiedId(prop._id);
+        setTimeout(() => setCopiedId(null), 2000);
+      }
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: string }).message)
+          : 'Failed to copy link';
+      alert(msg);
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   const handleApprove = async (id: string) => {
     setActionLoading(id);
@@ -99,11 +153,14 @@ export default function AdminPropertiesPage() {
   const filteredProperties = properties.filter((p) => {
     if (!search.trim()) return true;
     const query = search.toLowerCase();
+    const agentObj = typeof p.agentId === 'object' && p.agentId !== null ? (p.agentId as PopulatedAgent) : null;
     return (
       p.title.toLowerCase().includes(query) ||
       p.location?.city?.toLowerCase().includes(query) ||
       p.location?.locality?.toLowerCase().includes(query) ||
-      p.propertyType?.toLowerCase().includes(query)
+      p.propertyType?.toLowerCase().includes(query) ||
+      agentObj?.name?.toLowerCase().includes(query) ||
+      agentObj?.email?.toLowerCase().includes(query)
     );
   });
 
@@ -112,17 +169,36 @@ export default function AdminPropertiesPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Property Moderation Queue"
-        subtitle="Review, approve, or reject real estate listings submitted by verified platform brokers."
+        title="All Platform Properties & Moderation"
+        subtitle="View all public and private listings across every agent, moderate submissions, and copy private share links."
         icon={Building2}
         actions={
-          <button
-            onClick={fetchProperties}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-800">
+              {(['all', 'public', 'private'] as const).map((vis) => (
+                <button
+                  key={vis}
+                  type="button"
+                  onClick={() => setVisibilityFilter(vis)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold capitalize transition ${
+                    visibilityFilter === vis
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {vis === 'all' ? 'All Visibility' : vis}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={fetchProperties}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
         }
       />
 
@@ -130,14 +206,14 @@ export default function AdminPropertiesPage() {
         search={{
           value: search,
           onChange: setSearch,
-          placeholder: 'Search by title, locality, city...',
+          placeholder: 'Search by title, agent, locality, city...',
         }}
         tabs={{
           items: [
+            { id: 'all', label: 'All Properties' },
             { id: 'pending', label: 'Pending Review', count: pendingCount },
             { id: 'approved', label: 'Approved Live' },
             { id: 'rejected', label: 'Rejected' },
-            { id: 'all', label: 'All Records' },
           ],
           activeId: statusFilter,
           onChange: setStatusFilter,
@@ -157,15 +233,23 @@ export default function AdminPropertiesPage() {
           <thead className="border-b border-slate-200/80 bg-slate-50/50 text-slate-500 uppercase tracking-wider dark:border-slate-700/60 dark:bg-[#0E1626]/40 dark:text-slate-400">
             <tr>
               <th className="px-5 py-3.5 font-semibold">Listing</th>
+              <th className="px-5 py-3.5 font-semibold">Agent</th>
               <th className="px-5 py-3.5 font-semibold">Location</th>
               <th className="px-5 py-3.5 font-semibold">Price</th>
+              <th className="px-5 py-3.5 font-semibold">Visibility</th>
               <th className="px-5 py-3.5 font-semibold">Status</th>
-              <th className="px-5 py-3.5 font-semibold">Submitted</th>
               <th className="px-5 py-3.5 text-right font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-700/40">
-            {filteredProperties.map((prop) => (
+            {filteredProperties.map((prop) => {
+              const agentObj =
+                typeof prop.agentId === 'object' && prop.agentId !== null
+                  ? (prop.agentId as PopulatedAgent)
+                  : null;
+              const isPrivate = prop.visibility === 'private';
+
+              return (
               <tr key={prop._id} className="transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-3">
@@ -197,6 +281,17 @@ export default function AdminPropertiesPage() {
                     </div>
                   </div>
                 </td>
+                <td className="px-5 py-4">
+                  <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+                    <UserIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{agentObj?.name || 'Agent'}</p>
+                      {agentObj?.email && (
+                        <p className="truncate text-[11px] text-slate-400">{agentObj.email}</p>
+                      )}
+                    </div>
+                  </div>
+                </td>
                 <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
                   <div className="flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -209,13 +304,46 @@ export default function AdminPropertiesPage() {
                   {formatPrice(prop.price)}
                 </td>
                 <td className="px-5 py-4">
-                  <StatusBadge status={prop.status} />
+                  {isPrivate ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-0.5 text-[11px] font-bold text-purple-700 dark:bg-purple-500/15 dark:text-purple-300">
+                      <Lock className="h-3 w-3" />
+                      Private
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-700/50 dark:text-slate-300">
+                      <Globe className="h-3 w-3" />
+                      Public
+                    </span>
+                  )}
                 </td>
-                <td className="px-5 py-4 text-slate-400 tabular-nums">
-                  {new Date(prop.createdAt).toLocaleDateString()}
+                <td className="px-5 py-4">
+                  <StatusBadge status={prop.status} />
                 </td>
                 <td className="px-5 py-4 text-right">
                   <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      onClick={() => handleCopyPropertyLink(prop)}
+                      disabled={actionLoading === prop._id}
+                      className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-50 ${
+                        isPrivate
+                          ? 'bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-500/15 dark:text-purple-300'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                      title={isPrivate ? 'Copy Private Share Link' : 'Copy Public Link'}
+                    >
+                      {copiedId === prop._id ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>{isPrivate ? 'Copy Private Link' : 'Copy Link'}</span>
+                        </>
+                      )}
+                    </button>
+
                     <button
                       onClick={() => setSelectedProperty(prop)}
                       className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
@@ -256,7 +384,8 @@ export default function AdminPropertiesPage() {
                   </div>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </AdminDataTable>
@@ -394,7 +523,28 @@ export default function AdminPropertiesPage() {
             </div>
 
             {/* Modal Actions */}
-            <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-700/60">
+            <div className="mt-6 flex flex-wrap justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-700/60">
+              <button
+                onClick={() => handleCopyPropertyLink(selectedProperty)}
+                disabled={actionLoading === selectedProperty._id}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {copiedId === selectedProperty._id ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>
+                      {selectedProperty.visibility === 'private'
+                        ? 'Copy Private Share Link'
+                        : 'Copy Public Link'}
+                    </span>
+                  </>
+                )}
+              </button>
               {selectedProperty.status !== 'approved' && (
                 <button
                   onClick={() => handleApprove(selectedProperty._id)}
