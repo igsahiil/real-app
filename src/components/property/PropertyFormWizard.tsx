@@ -50,26 +50,26 @@ interface PropertyFormWizardProps {
 }
 
 const STEPS = [
-  { id: 1, label: 'Basics & Price', shortLabel: 'Basics' },
-  { id: 2, label: 'Location & Pin', shortLabel: 'Location' },
-  { id: 3, label: 'Specs & Media', shortLabel: 'Specs & Media' },
+  { id: 1, label: 'Basics', shortLabel: 'Basics' },
+  { id: 2, label: 'Location', shortLabel: 'Location' },
+  { id: 3, label: 'Details & Photos', shortLabel: 'Details' },
 ] as const;
 
 const CONDITION_SHORT_LABELS: Record<string, string> = {
-  'New / Fresh Construction': 'New / Fresh',
-  'Resale / Old Property': 'Resale / Old',
+  'New / Fresh Construction': 'New',
+  'Resale / Old Property': 'Resale',
   'Under Construction': 'Under Construction',
   'Ready to Move': 'Ready to Move',
 };
 
 const CATEGORY_CARDS = [
-  { id: 'residential', label: 'Residential', hint: 'Flats, Villas, Houses', icon: Building2 },
-  { id: 'commercial', label: 'Commercial', hint: 'Offices, Shops, Warehouses', icon: Briefcase },
-  { id: 'plot_land', label: 'Plot / Land', hint: 'NA Plots, Agri, Industrial', icon: Trees },
+  { id: 'residential', label: 'Residential', hint: 'Homes & Flats', icon: Building2 },
+  { id: 'commercial', label: 'Commercial', hint: 'Shops & Offices', icon: Briefcase },
+  { id: 'plot_land', label: 'Plot / Land', hint: 'Plots & Land', icon: Trees },
 ] as const;
 
 const LISTING_TYPES = [
-  { id: 'sale', label: 'Buy / Sale' },
+  { id: 'sale', label: 'Sell' },
   { id: 'rent', label: 'Rent' },
   { id: 'lease', label: 'Lease' },
 ] as const;
@@ -99,53 +99,42 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
     category: 'residential' as 'residential' | 'commercial' | 'plot_land',
     visibility: 'public' as 'public' | 'private',
     propertyType: 'Apartment',
-    price: mode === 'create' ? 9500000 : 0,
-    priceNegotiable: true,
-    maintenance: mode === 'create' ? 3500 : 0,
+    price: 0,
+    priceNegotiable: false,
+    maintenance: 0,
     securityDeposit: 0,
     location: {
-      state: 'Gujarat',
-      district: mode === 'create' ? 'Ahmedabad' : '',
-      taluka: mode === 'create' ? 'Ahmedabad City' : '',
-      village: mode === 'create' ? 'Satellite' : '',
-      city: mode === 'create' ? 'Ahmedabad' : '',
-      locality: mode === 'create' ? 'Satellite' : '',
-      society: mode === 'create' ? 'Shivalik Edge' : '',
-      pincode: mode === 'create' ? '380015' : '',
-      address: mode === 'create' ? 'Near Jodhpur Cross Roads, Satellite' : '',
+      state: '',
+      district: '',
+      taluka: '',
+      village: '',
+      city: '',
+      locality: '',
+      society: '',
+      pincode: '',
+      address: '',
       coordinates: [72.5293, 23.0298] as [number, number],
       boundary: undefined as { type: 'Polygon'; coordinates: [number, number][][] } | undefined,
     },
     details: {
-      bedrooms: 3,
-      bathrooms: 3,
-      carpetArea: 1850,
-      totalArea: 1850,
+      bedrooms: 0,
+      bathrooms: 0,
+      carpetArea: 0,
+      totalArea: 0,
       areaUnit: 'Square Feet',
       plotArea: undefined as number | undefined,
-      furnishing: 'semi',
+      furnishing: 'unfurnished',
       propertyCondition: 'Ready to Move',
       landSarat: 'NA (Non-Agricultural)',
       propertyTitleStatus: 'Title Clear / Available',
       surveyNo: '',
       tpFpDetails: '',
-      roadDetails: 'TP 18m Road',
-      facing: 'East',
+      roadDetails: '',
+      facing: '',
       soilType: '',
     },
-    amenities:
-      mode === 'create'
-        ? ['Swimming Pool', 'Gymnasium & Fitness', '24/7 Security & CCTV', 'Covered Car Parking']
-        : ([] as string[]),
-    images:
-      mode === 'create'
-        ? [
-            {
-              url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1000&auto=format&fit=crop&q=80',
-              isCover: true,
-            },
-          ]
-        : ([] as { url: string; isCover: boolean }[]),
+    amenities: [] as string[],
+    images: [] as { url: string; isCover: boolean }[],
     videoUrl: '',
     floorPlanUrl: '',
     documents: [] as { name: string; url: string }[],
@@ -544,7 +533,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
             }`}
           >
             <Lock className="h-3.5 w-3.5" />
-            Private Link
+            Private
           </button>
         </div>
       </div>
@@ -677,7 +666,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
             {/* Subtype + Possession / Condition */}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
-                <label className={labelClass}>Property Subtype *</label>
+                <label className={labelClass}>Property Type *</label>
                 <select
                   value={formData.propertyType}
                   onChange={(e) =>
@@ -719,7 +708,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
 
             {/* One-Tap Possession / Condition Pills */}
             <div>
-              <span className={labelClass}>Possession &amp; Condition</span>
+              <span className={labelClass}>Possession</span>
               <div className="mt-1.5 flex flex-wrap gap-2">
                 {PROPERTY_CONDITION_OPTIONS.map((cond) => {
                   const active = formData.details.propertyCondition === cond;
@@ -792,7 +781,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   onChange={(e) =>
                     setFormData((prev) => ({ ...prev, title: e.target.value }))
                   }
-                  placeholder="e.g. Spacious 3 BHK Corner Apartment near SG Highway"
+                  placeholder="e.g. 3 BHK Flat in Satellite"
                   className={inputClass}
                 />
               </div>
@@ -805,7 +794,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   onChange={(e) =>
                     setFormData((prev) => ({ ...prev, description: e.target.value }))
                   }
-                  placeholder="Highlight key features, connectivity, sunlight, or investment potential..."
+                  placeholder="Add key highlights..."
                   className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm text-slate-900 outline-none transition-colors focus:border-indigo-500 focus:bg-white dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
                 />
               </div>
@@ -821,7 +810,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
               <div className="mb-2 flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <MapPin className="h-3.5 w-3.5 text-indigo-500" />
-                  Pin Location or Draw Land Boundary
+                  Pin on Map
                 </span>
                 {isReverseGeocoding && (
                   <span className="inline-flex items-center gap-1 text-[11px] text-indigo-500">
@@ -872,7 +861,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
             {/* Society & Address */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className={labelClass}>Society / Project Name</label>
+                <label className={labelClass}>Society / Building</label>
                 <input
                   type="text"
                   value={formData.location.society}
@@ -882,12 +871,12 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                       location: { ...prev.location, society: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Shivalik Edge"
+                  placeholder="Society or project name"
                   className={inputClass}
                 />
               </div>
               <div>
-                <label className={labelClass}>Landmark / Full Address</label>
+                <label className={labelClass}>Street / Landmark</label>
                 <input
                   type="text"
                   value={formData.location.address}
@@ -897,7 +886,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                       location: { ...prev.location, address: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Near Jodhpur Cross Roads"
+                  placeholder="Nearby landmark or road"
                   className={inputClass}
                 />
               </div>
@@ -914,10 +903,10 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   <Landmark className="h-4 w-4 text-indigo-500" />
                   <div>
                     <p className="text-xs font-semibold text-slate-800 dark:text-white">
-                      Government &amp; Cadastral Records
+                      Land &amp; Govt Records (Optional)
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Survey No., TP/FP details, Road width &amp; Facing (optional)
+                      Survey, TP/FP, Road, Facing
                     </p>
                   </div>
                 </div>
@@ -961,7 +950,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Road Details</label>
+                    <label className={labelClass}>Road Width</label>
                     <select
                       value={formData.details.roadDetails}
                       onChange={(e) =>
@@ -1012,7 +1001,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
             {/* Core Area & Legal Status */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className={labelClass}>Total Area &amp; Unit *</label>
+                <label className={labelClass}>Total Area *</label>
                 <div className="mt-1.5 flex gap-2">
                   <input
                     type="number"
@@ -1047,7 +1036,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
               </div>
 
               <div>
-                <label className={labelClass}>Land Sarat (Tenure)</label>
+                <label className={labelClass}>Land Type</label>
                 <select
                   value={formData.details.landSarat}
                   onChange={(e) =>
@@ -1067,7 +1056,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
               </div>
 
               <div>
-                <label className={labelClass}>Property Title Status</label>
+                <label className={labelClass}>Title / Ownership</label>
                 <select
                   value={formData.details.propertyTitleStatus}
                   onChange={(e) =>
@@ -1203,7 +1192,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
 
             {/* Amenities Multi-Select Chips */}
             <div>
-              <span className={labelClass}>Amenities &amp; Features</span>
+              <span className={labelClass}>Amenities</span>
               <div className="mt-2 flex flex-wrap gap-2">
                 {availableAmenities.map((amenity) => {
                   const selected = formData.amenities.includes(amenity);
@@ -1230,11 +1219,8 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-semibold text-slate-800 dark:text-white">
-                    Photos, Video &amp; Documents
+                    Photos &amp; Files
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Upload property images, walkthrough video, or brochure/floor plan PDFs
-                  </p>
                 </div>
                 <button
                   type="button"
@@ -1242,7 +1228,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add Image URL
+                  Add URL
                 </button>
               </div>
 
@@ -1260,7 +1246,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   ) : (
                     <UploadCloud className="h-4 w-4 text-indigo-500" />
                   )}
-                  <span>Upload Photos</span>
+                  <span>Photos</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -1276,7 +1262,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   ) : (
                     <Video className="h-4 w-4 text-indigo-500" />
                   )}
-                  <span>{formData.videoUrl ? 'Replace Video' : 'Upload Video'}</span>
+                  <span>{formData.videoUrl ? 'Replace Video' : 'Video'}</span>
                   <input
                     type="file"
                     accept="video/*"
@@ -1291,7 +1277,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   ) : (
                     <FileText className="h-4 w-4 text-indigo-500" />
                   )}
-                  <span>Upload PDF</span>
+                  <span>PDF</span>
                   <input
                     type="file"
                     accept="application/pdf"

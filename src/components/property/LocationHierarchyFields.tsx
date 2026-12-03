@@ -177,7 +177,7 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
               </p>
             ) : (
               <p className="text-slate-500 dark:text-slate-400">
-                Enter 6-digit PIN to auto-fill State, District, Taluka, City &amp; Village via India Post.
+                Enter 6-digit PIN to auto-fill address
               </p>
             )}
           </div>
