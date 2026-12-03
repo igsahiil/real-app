@@ -1,0 +1,1483 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { api } from '@/lib/api';
+import { formatPrice } from '@/lib/utils';
+import { LocationPickerMap } from '@/components/map/LocationPickerMap';
+import { LocationHierarchyFields } from '@/components/property/LocationHierarchyFields';
+import { reverseGeocode, type PlaceSearchResult, type PolygonAreaResult } from '@/lib/geo';
+import {
+  PROPERTY_SUBTYPES_BY_CATEGORY,
+  AREA_UNITS,
+  LAND_SARAT_OPTIONS,
+  PROPERTY_TITLE_OPTIONS,
+  PROPERTY_CONDITION_OPTIONS,
+  ROAD_DETAILS_OPTIONS,
+  FACING_OPTIONS,
+  SOIL_TYPE_OPTIONS,
+  RESIDENTIAL_COMMERCIAL_AMENITIES,
+  LAND_AMENITIES,
+} from '@/constants/property-options';
+import {
+  Building2,
+  Briefcase,
+  Trees,
+  MapPin,
+  Sparkles,
+  CheckCircle2,
+  ArrowRight,
+  ArrowLeft,
+  Globe,
+  Lock,
+  UploadCloud,
+  Video,
+  FileText,
+  Trash2,
+  Star,
+  Plus,
+  Loader2,
+  ChevronDown,
+  ChevronUp,
+  AlertCircle,
+  Landmark,
+} from 'lucide-react';
+
+interface PropertyFormWizardProps {
+  mode: 'create' | 'edit';
+  propertyId?: string;
+}
+
+const STEPS = [
+  { id: 1, label: 'Basics & Price', shortLabel: 'Basics' },
+  { id: 2, label: 'Location & Pin', shortLabel: 'Location' },
+  { id: 3, label: 'Specs & Media', shortLabel: 'Specs & Media' },
+] as const;
+
+const CONDITION_SHORT_LABELS: Record<string, string> = {
+  'New / Fresh Construction': 'New / Fresh',
+  'Resale / Old Property': 'Resale / Old',
+  'Under Construction': 'Under Construction',
+  'Ready to Move': 'Ready to Move',
+};
+
+const CATEGORY_CARDS = [
+  { id: 'residential', label: 'Residential', hint: 'Flats, Villas, Houses', icon: Building2 },
+  { id: 'commercial', label: 'Commercial', hint: 'Offices, Shops, Warehouses', icon: Briefcase },
+  { id: 'plot_land', label: 'Plot / Land', hint: 'NA Plots, Agri, Industrial', icon: Trees },
+] as const;
+
+const LISTING_TYPES = [
+  { id: 'sale', label: 'Buy / Sale' },
+  { id: 'rent', label: 'Rent' },
+  { id: 'lease', label: 'Lease' },
+] as const;
+
+export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps) {
+  const router = useRouter();
+  const [step, setStep] = useState(1);
+  const [fetching, setFetching] = useState(mode === 'edit');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [propertyStatus, setPropertyStatus] = useState<string>('pending');
+  const [boundaryCoords, setBoundaryCoords] = useState<[number, number][]>([]);
+  const [areaNotice, setAreaNotice] = useState<string | null>(null);
+  const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState<'photos' | 'video' | 'pdf' | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [showUrlInput, setShowUrlInput] = useState(false);
+  const [manualImageUrl, setManualImageUrl] = useState('');
+  const [showGovtRecords, setShowGovtRecords] = useState(false);
+  const reverseGeoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const skipNextReverseGeoRef = useRef(false);
+
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    listingType: 'sale' as 'sale' | 'rent' | 'lease',
+    category: 'residential' as 'residential' | 'commercial' | 'plot_land',
+    visibility: 'public' as 'public' | 'private',
+    propertyType: 'Apartment',
+    price: mode === 'create' ? 9500000 : 0,
+    priceNegotiable: true,
+    maintenance: mode === 'create' ? 3500 : 0,
+    securityDeposit: 0,
+    location: {
+      state: 'Gujarat',
+      district: mode === 'create' ? 'Ahmedabad' : '',
+      taluka: mode === 'create' ? 'Ahmedabad City' : '',
+      village: mode === 'create' ? 'Satellite' : '',
+      city: mode === 'create' ? 'Ahmedabad' : '',
+      locality: mode === 'create' ? 'Satellite' : '',
+      society: mode === 'create' ? 'Shivalik Edge' : '',
+      pincode: mode === 'create' ? '380015' : '',
+      address: mode === 'create' ? 'Near Jodhpur Cross Roads, Satellite' : '',
+      coordinates: [72.5293, 23.0298] as [number, number],
+      boundary: undefined as { type: 'Polygon'; coordinates: [number, number][][] } | undefined,
+    },
+    details: {
+      bedrooms: 3,
+      bathrooms: 3,
+      carpetArea: 1850,
+      totalArea: 1850,
+      areaUnit: 'Square Feet',
+      plotArea: undefined as number | undefined,
+      furnishing: 'semi',
+      propertyCondition: 'Ready to Move',
+      landSarat: 'NA (Non-Agricultural)',
+      propertyTitleStatus: 'Title Clear / Available',
+      surveyNo: '',
+      tpFpDetails: '',
+      roadDetails: 'TP 18m Road',
+      facing: 'East',
+      soilType: '',
+    },
+    amenities:
+      mode === 'create'
+        ? ['Swimming Pool', 'Gymnasium & Fitness', '24/7 Security & CCTV', 'Covered Car Parking']
+        : ([] as string[]),
+    images:
+      mode === 'create'
+        ? [
+            {
+              url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1000&auto=format&fit=crop&q=80',
+              isCover: true,
+            },
+          ]
+        : ([] as { url: string; isCover: boolean }[]),
+    videoUrl: '',
+    floorPlanUrl: '',
+    documents: [] as { name: string; url: string }[],
+  });
+
+  // Load existing property in edit mode
+  useEffect(() => {
+    if (mode !== 'edit' || !propertyId) return;
+    let active = true;
+    async function loadProperty() {
+      setFetching(true);
+      try {
+        const res = await api.get(`/api/v1/agent/properties/${propertyId}`);
+        const p = res.data.data;
+        if (!active || !p) return;
+
+        setPropertyStatus(p.status || 'pending');
+        const coords: [number, number] = p.location?.geo?.coordinates || [72.5293, 23.0298];
+        const ring = p.location?.boundary?.coordinates?.[0];
+        if (Array.isArray(ring) && ring.length >= 3) {
+          const latLngRing = ring
+            .slice(0, -1)
+            .map(([lng, lat]: [number, number]) => [lat, lng] as [number, number]);
+          setBoundaryCoords(latLngRing);
+        }
+
+        const cat = (p.category || 'residential') as 'residential' | 'commercial' | 'plot_land';
+        if (cat === 'plot_land' || p.details?.surveyNo || p.details?.tpFpDetails) {
+          setShowGovtRecords(true);
+        }
+
+        setFormData({
+          title: p.title || '',
+          description: p.description || '',
+          listingType: p.listingType || 'sale',
+          category: cat,
+          visibility: p.visibility || 'public',
+          propertyType: p.propertyType || 'Apartment',
+          price: p.price || 0,
+          priceNegotiable: Boolean(p.priceNegotiable),
+          maintenance: p.maintenance || 0,
+          securityDeposit: p.securityDeposit || 0,
+          location: {
+            state: p.location?.state || 'Gujarat',
+            district: p.location?.district || '',
+            taluka: p.location?.taluka || '',
+            village: p.location?.village || p.location?.locality || '',
+            city: p.location?.city || '',
+            locality: p.location?.locality || '',
+            society: p.location?.society || '',
+            pincode: p.location?.pincode || '',
+            address: p.location?.address || '',
+            coordinates: coords,
+            boundary: p.location?.boundary,
+          },
+          details: {
+            bedrooms: Number(p.details?.bedrooms ?? p.features?.bedrooms ?? 3),
+            bathrooms: Number(p.details?.bathrooms ?? p.features?.bathrooms ?? 2),
+            carpetArea: Number(p.details?.carpetArea ?? p.features?.carpetArea ?? 1500),
+            totalArea: Number(
+              p.details?.totalArea ?? p.details?.carpetArea ?? p.features?.carpetArea ?? 1500
+            ),
+            areaUnit: String(p.details?.areaUnit ?? p.features?.areaUnit ?? 'Square Feet'),
+            plotArea: p.details?.plotArea ?? p.features?.plotArea,
+            furnishing: String(p.details?.furnishing ?? p.features?.furnishing ?? 'semi'),
+            propertyCondition: String(p.details?.propertyCondition ?? 'Ready to Move'),
+            landSarat: String(p.details?.landSarat ?? 'NA (Non-Agricultural)'),
+            propertyTitleStatus: String(
+              p.details?.propertyTitleStatus ?? 'Title Clear / Available'
+            ),
+            surveyNo: String(p.details?.surveyNo ?? ''),
+            tpFpDetails: String(p.details?.tpFpDetails ?? ''),
+            roadDetails: String(p.details?.roadDetails ?? 'TP 18m Road'),
+            facing: String(p.details?.facing ?? 'East'),
+            soilType: String(p.details?.soilType ?? ''),
+          },
+          amenities: p.amenities || [],
+          images: (p.images || []).filter((i: { url: string }) => Boolean(i.url)),
+          videoUrl: p.videoUrl || '',
+          floorPlanUrl: p.floorPlanUrl || '',
+          documents: p.documents || [],
+        });
+      } catch (err: unknown) {
+        const msg =
+          err && typeof err === 'object' && 'message' in err
+            ? String((err as { message: string }).message)
+            : 'Failed to load property';
+        if (active) setError(msg);
+      } finally {
+        if (active) setFetching(false);
+      }
+    }
+    loadProperty();
+    return () => {
+      active = false;
+    };
+  }, [mode, propertyId]);
+
+  // Auto-expand government records when switching to plot_land
+  useEffect(() => {
+    if (formData.category === 'plot_land') {
+      setShowGovtRecords(true);
+    }
+  }, [formData.category]);
+
+  const availableAmenities =
+    formData.category === 'plot_land' ? LAND_AMENITIES : RESIDENTIAL_COMMERCIAL_AMENITIES;
+
+  const subtypeOptions = PROPERTY_SUBTYPES_BY_CATEGORY[formData.category] || [];
+
+  const handleCategoryChange = (newCat: 'residential' | 'commercial' | 'plot_land') => {
+    const firstSubtype = PROPERTY_SUBTYPES_BY_CATEGORY[newCat]?.[0] || '';
+    setFormData((prev) => ({
+      ...prev,
+      category: newCat,
+      propertyType: firstSubtype,
+    }));
+  };
+
+  const handleAmenityToggle = (amenity: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      amenities: prev.amenities.includes(amenity)
+        ? prev.amenities.filter((a) => a !== amenity)
+        : [...prev.amenities, amenity],
+    }));
+  };
+
+  const handleBoundaryChange = (coords: [number, number][]) => {
+    setBoundaryCoords(coords);
+    if (coords.length >= 3) {
+      const ring = coords.map(([lat, lng]) => [lng, lat] as [number, number]);
+      ring.push([coords[0][1], coords[0][0]]);
+      setFormData((prev) => ({
+        ...prev,
+        location: {
+          ...prev.location,
+          boundary: { type: 'Polygon', coordinates: [ring] },
+        },
+      }));
+    } else {
+      setFormData((prev) => {
+        const nextLoc = { ...prev.location };
+        delete nextLoc.boundary;
+        return { ...prev, location: nextLoc };
+      });
+    }
+  };
+
+  const handleApplyArea = (area: PolygonAreaResult) => {
+    setFormData((prev) => ({
+      ...prev,
+      details: {
+        ...prev.details,
+        plotArea: area.sqYards,
+        carpetArea: area.sqFt,
+        totalArea: area.sqFt,
+      },
+    }));
+    setAreaNotice(
+      `Applied ${area.sqYards.toLocaleString()} Sq Yards (${area.sqFt.toLocaleString()} sq ft)`
+    );
+    setTimeout(() => setAreaNotice(null), 4000);
+  };
+
+  const syncLocationDetailsFromCoords = (lat: number, lng: number) => {
+    if (skipNextReverseGeoRef.current) {
+      skipNextReverseGeoRef.current = false;
+      return;
+    }
+    if (reverseGeoTimeoutRef.current) {
+      clearTimeout(reverseGeoTimeoutRef.current);
+    }
+    reverseGeoTimeoutRef.current = setTimeout(async () => {
+      setIsReverseGeocoding(true);
+      try {
+        const geo = await reverseGeocode(lat, lng);
+        if (geo.city || geo.locality || geo.pincode || geo.address || geo.state || geo.district) {
+          setFormData((prev) => ({
+            ...prev,
+            location: {
+              ...prev.location,
+              state: geo.state || prev.location.state,
+              district: geo.district || prev.location.district,
+              taluka: geo.taluka || prev.location.taluka,
+              city: geo.city || prev.location.city,
+              locality: geo.locality || prev.location.locality,
+              village: geo.village || geo.locality || prev.location.village,
+              society: geo.society !== undefined ? geo.society : prev.location.society,
+              pincode: geo.pincode || prev.location.pincode,
+              address: geo.address || prev.location.address,
+            },
+          }));
+        }
+      } finally {
+        setIsReverseGeocoding(false);
+      }
+    }, 450);
+  };
+
+  const handlePlaceSelect = (place: PlaceSearchResult) => {
+    skipNextReverseGeoRef.current = true;
+    setFormData((prev) => ({
+      ...prev,
+      location: {
+        ...prev.location,
+        coordinates: [place.lng, place.lat],
+        city: place.city || prev.location.city,
+        locality: place.locality || prev.location.locality,
+        society: place.displayName.split(',')[0]?.trim() || '',
+        pincode: place.pincode || prev.location.pincode,
+        address:
+          place.displayName.split(',').slice(0, 3).join(',').trim() || prev.location.address,
+      },
+    }));
+  };
+
+  const handleMediaUpload = async (
+    fileList: FileList | null,
+    target: 'photos' | 'video' | 'pdf'
+  ) => {
+    if (!fileList || fileList.length === 0) return;
+    setUploadingMedia(target);
+    setUploadError(null);
+    try {
+      const payload = new FormData();
+      Array.from(fileList).forEach((file) => payload.append('files', file));
+      const res = await api.post('/api/v1/uploads', payload, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const uploaded: Array<{
+        url: string;
+        originalName: string;
+        kind: 'image' | 'video' | 'pdf';
+      }> = res.data?.data?.files || [];
+
+      if (target === 'photos') {
+        const newImgs = uploaded.filter((f) => f.kind === 'image');
+        setFormData((prev) => {
+          const hasCover = prev.images.some((i) => i.isCover);
+          return {
+            ...prev,
+            images: [
+              ...prev.images.filter((i) => i.url),
+              ...newImgs.map((img, i) => ({ url: img.url, isCover: !hasCover && i === 0 })),
+            ],
+          };
+        });
+      } else if (target === 'video') {
+        const vid = uploaded.find((f) => f.kind === 'video');
+        if (vid) setFormData((prev) => ({ ...prev, videoUrl: vid.url }));
+      } else if (target === 'pdf') {
+        const pdfs = uploaded.filter((f) => f.kind === 'pdf');
+        setFormData((prev) => ({
+          ...prev,
+          floorPlanUrl: prev.floorPlanUrl || pdfs[0]?.url || '',
+          documents: [
+            ...prev.documents,
+            ...pdfs.map((p) => ({ name: p.originalName, url: p.url })),
+          ],
+        }));
+      }
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: string }).message)
+          : 'File upload failed';
+      setUploadError(msg);
+    } finally {
+      setUploadingMedia(null);
+    }
+  };
+
+  const validateStep = (targetStep: number): string | null => {
+    if (targetStep === 1) {
+      if (!formData.title.trim()) return 'Please enter a property title.';
+      if (!formData.propertyType) return 'Please select a property subtype.';
+      if (!formData.price || Number(formData.price) <= 0) return 'Please enter a valid price.';
+    }
+    if (targetStep === 2) {
+      if (!formData.location.state || !formData.location.city) {
+        return 'Please select or enter State and City (or enter a 6-digit PIN code).';
+      }
+    }
+    return null;
+  };
+
+  const goToStep = (nextStep: number) => {
+    if (nextStep > step) {
+      const errMsg = validateStep(step);
+      if (errMsg) {
+        setError(errMsg);
+        return;
+      }
+    }
+    setError(null);
+    setStep(nextStep);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmit = async () => {
+    const step1Err = validateStep(1);
+    if (step1Err) {
+      setError(step1Err);
+      setStep(1);
+      return;
+    }
+    const step2Err = validateStep(2);
+    if (step2Err) {
+      setError(step2Err);
+      setStep(2);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      if (mode === 'edit' && propertyId) {
+        await api.put(`/api/v1/agent/properties/${propertyId}`, formData);
+      } else {
+        await api.post('/api/v1/agent/properties', formData);
+      }
+      router.push('/agent/properties');
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: string }).message)
+          : `Failed to ${mode === 'edit' ? 'update' : 'create'} property`;
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const inputClass =
+    'mt-1.5 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:border-indigo-500 focus:bg-white dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900';
+
+  const labelClass = 'block text-xs font-medium text-slate-600 dark:text-slate-300';
+
+  if (fetching) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-indigo-600" />
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+          Loading property details...
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      {/* Top Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <Link
+            href="/agent/properties"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to listings
+          </Link>
+          <div className="mt-1 flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+              {mode === 'edit' ? 'Edit Property' : 'List a Property'}
+            </h1>
+            {mode === 'edit' && propertyStatus && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                {propertyStatus}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Compact Public | Private Segmented Toggle */}
+        <div className="inline-flex self-start rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80 sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setFormData((prev) => ({ ...prev, visibility: 'public' }))}
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-all ${
+              formData.visibility === 'public'
+                ? 'bg-white text-emerald-700 shadow-sm dark:bg-[#1C2536] dark:text-emerald-400'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <Globe className="h-3.5 w-3.5" />
+            Public
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormData((prev) => ({ ...prev, visibility: 'private' }))}
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-all ${
+              formData.visibility === 'private'
+                ? 'bg-white text-amber-700 shadow-sm dark:bg-[#1C2536] dark:text-amber-400'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <Lock className="h-3.5 w-3.5" />
+            Private Link
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Step Minimal Progress Bar */}
+      <nav aria-label="Property wizard steps" className="mt-6">
+        <div className="grid grid-cols-3 gap-2">
+          {STEPS.map((s) => {
+            const isActive = step === s.id;
+            const isCompleted = step > s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  if (mode === 'edit' || s.id <= step) {
+                    setError(null);
+                    setStep(s.id);
+                  }
+                }}
+                className={`group flex min-h-[44px] flex-col justify-center rounded-xl px-3 py-2 text-left transition-all ${
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                    : isCompleted
+                      ? 'bg-emerald-50/70 text-emerald-700 hover:bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-400'
+                      : 'bg-slate-50 text-slate-400 dark:bg-slate-800/40 dark:text-slate-500'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                  {isCompleted ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  ) : (
+                    <span
+                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                        isActive
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {s.id}
+                    </span>
+                  )}
+                  <span className="hidden truncate sm:inline">{s.label}</span>
+                  <span className="truncate sm:hidden">{s.shortLabel}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Inline Error Banner */}
+      {error && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-rose-50 p-3.5 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Main Borderless Surface */}
+      <div className="mt-5 rounded-2xl bg-white p-5 shadow-sm dark:bg-[#1C2536] sm:p-7">
+        {/* ================= STEP 1: BASICS & PRICE ================= */}
+        {step === 1 && (
+          <div className="space-y-6">
+            {/* Listing Type Segmented Control */}
+            <div>
+              <span className={labelClass}>Listing Type *</span>
+              <div className="mt-1.5 grid grid-cols-3 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/70">
+                {LISTING_TYPES.map((lt) => {
+                  const active = formData.listingType === lt.id;
+                  return (
+                    <button
+                      key={lt.id}
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({ ...prev, listingType: lt.id }))
+                      }
+                      className={`min-h-[42px] rounded-lg text-xs font-semibold transition-all sm:text-sm ${
+                        active
+                          ? 'bg-white text-indigo-600 shadow-sm dark:bg-[#1C2536] dark:text-indigo-400'
+                          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {lt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Category 3-Card Selector */}
+            <div>
+              <span className={labelClass}>Property Category *</span>
+              <div className="mt-1.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {CATEGORY_CARDS.map((cat) => {
+                  const Icon = cat.icon;
+                  const active = formData.category === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => handleCategoryChange(cat.id)}
+                      className={`flex min-h-[56px] items-center gap-3 rounded-xl p-3.5 text-left transition-all ${
+                        active
+                          ? 'bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/80 dark:bg-indigo-500/15 dark:text-indigo-300'
+                          : 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                          active
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-white text-slate-500 dark:bg-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold">{cat.label}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {cat.hint}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Subtype + Possession / Condition */}
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>Property Subtype *</label>
+                <select
+                  value={formData.propertyType}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, propertyType: e.target.value }))
+                  }
+                  className={inputClass}
+                >
+                  {subtypeOptions.map((sub) => (
+                    <option key={sub} value={sub}>
+                      {sub}
+                    </option>
+                  ))}
+                  {!subtypeOptions.includes(formData.propertyType) && formData.propertyType && (
+                    <option value={formData.propertyType}>{formData.propertyType}</option>
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Price (₹) *</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={formData.price || ''}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, price: Number(e.target.value) }))
+                  }
+                  placeholder="e.g. 9500000"
+                  className={`${inputClass} tabular-nums font-semibold`}
+                />
+                {formData.price > 0 && (
+                  <p className="mt-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    {formatPrice(formData.price)}
+                    {formData.listingType === 'rent' ? ' / month' : ''}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* One-Tap Possession / Condition Pills */}
+            <div>
+              <span className={labelClass}>Possession &amp; Condition</span>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {PROPERTY_CONDITION_OPTIONS.map((cond) => {
+                  const active = formData.details.propertyCondition === cond;
+                  return (
+                    <button
+                      key={cond}
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          details: { ...prev.details, propertyCondition: cond },
+                        }))
+                      }
+                      className={`min-h-[42px] rounded-full px-4 text-xs font-semibold transition-all ${
+                        active
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {CONDITION_SHORT_LABELS[cond] || cond}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Negotiable + Maintenance Row */}
+            <div className="flex flex-wrap items-center gap-4 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/50">
+              <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={formData.priceNegotiable}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, priceNegotiable: e.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                Price Negotiable
+              </label>
+
+              {formData.category !== 'plot_land' && (
+                <div className="flex items-center gap-2 sm:ml-auto">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Maintenance (₹/mo):
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.maintenance || ''}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        maintenance: Number(e.target.value),
+                      }))
+                    }
+                    placeholder="0"
+                    className="w-28 min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold tabular-nums text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Title & Description */}
+            <div className="space-y-4">
+              <div>
+                <label className={labelClass}>Property Title *</label>
+                <input
+                  type="text"
+                  value={formData.title}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  placeholder="e.g. Spacious 3 BHK Corner Apartment near SG Highway"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Description</label>
+                <textarea
+                  rows={3}
+                  value={formData.description}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, description: e.target.value }))
+                  }
+                  placeholder="Highlight key features, connectivity, sunlight, or investment potential..."
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm text-slate-900 outline-none transition-colors focus:border-indigo-500 focus:bg-white dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= STEP 2: LOCATION & PIN ================= */}
+        {step === 2 && (
+          <div className="space-y-6">
+            {/* Compact Map Picker */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <MapPin className="h-3.5 w-3.5 text-indigo-500" />
+                  Pin Location or Draw Land Boundary
+                </span>
+                {isReverseGeocoding && (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-indigo-500">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Syncing address...
+                  </span>
+                )}
+              </div>
+
+              {areaNotice && (
+                <div className="mb-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  {areaNotice}
+                </div>
+              )}
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700/60">
+                <LocationPickerMap
+                  lat={formData.location.coordinates[1]}
+                  lng={formData.location.coordinates[0]}
+                  boundary={boundaryCoords}
+                  onBoundaryChange={handleBoundaryChange}
+                  onPlaceSelect={handlePlaceSelect}
+                  onApplyArea={handleApplyArea}
+                  initialMode={formData.category === 'plot_land' ? 'boundary' : 'pin'}
+                  onChange={({ lat, lng }) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      location: { ...prev.location, coordinates: [lng, lat] },
+                    }));
+                    syncLocationDetailsFromCoords(lat, lng);
+                  }}
+                  className="h-64 w-full sm:h-80"
+                />
+              </div>
+            </div>
+
+            {/* Pin-Code-First Cascading Location Fields */}
+            <LocationHierarchyFields
+              location={formData.location}
+              onChange={(updater) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  location: { ...prev.location, ...updater(prev.location) },
+                }))
+              }
+            />
+
+            {/* Society & Address */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>Society / Project Name</label>
+                <input
+                  type="text"
+                  value={formData.location.society}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      location: { ...prev.location, society: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Shivalik Edge"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Landmark / Full Address</label>
+                <input
+                  type="text"
+                  value={formData.location.address}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      location: { ...prev.location, address: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Near Jodhpur Cross Roads"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            {/* Collapsible Government & Cadastral Records */}
+            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50">
+              <button
+                type="button"
+                onClick={() => setShowGovtRecords((v) => !v)}
+                className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-left"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Landmark className="h-4 w-4 text-indigo-500" />
+                  <div>
+                    <p className="text-xs font-semibold text-slate-800 dark:text-white">
+                      Government &amp; Cadastral Records
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Survey No., TP/FP details, Road width &amp; Facing (optional)
+                    </p>
+                  </div>
+                </div>
+                {showGovtRecords ? (
+                  <ChevronUp className="h-4 w-4 text-slate-400" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-slate-400" />
+                )}
+              </button>
+
+              {showGovtRecords && (
+                <div className="grid grid-cols-1 gap-4 border-t border-slate-200/70 p-4 dark:border-slate-700/60 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>Survey / Block No.</label>
+                    <input
+                      type="text"
+                      value={formData.details.surveyNo}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          details: { ...prev.details, surveyNo: e.target.value },
+                        }))
+                      }
+                      placeholder="e.g. 142 / Paiki 2"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>TP No. / FP No.</label>
+                    <input
+                      type="text"
+                      value={formData.details.tpFpDetails}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          details: { ...prev.details, tpFpDetails: e.target.value },
+                        }))
+                      }
+                      placeholder="e.g. TP 50 / FP 18"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Road Details</label>
+                    <select
+                      value={formData.details.roadDetails}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          details: { ...prev.details, roadDetails: e.target.value },
+                        }))
+                      }
+                      className={inputClass}
+                    >
+                      <option value="">Select Road Width</option>
+                      {ROAD_DETAILS_OPTIONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Facing</label>
+                    <select
+                      value={formData.details.facing}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          details: { ...prev.details, facing: e.target.value },
+                        }))
+                      }
+                      className={inputClass}
+                    >
+                      <option value="">Select Facing</option>
+                      {FACING_OPTIONS.map((f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================= STEP 3: SPECS & MEDIA ================= */}
+        {step === 3 && (
+          <div className="space-y-6">
+            {/* Core Area & Legal Status */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className={labelClass}>Total Area &amp; Unit *</label>
+                <div className="mt-1.5 flex gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.details.totalArea || ''}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        details: { ...prev.details, totalArea: Number(e.target.value) },
+                      }))
+                    }
+                    placeholder="e.g. 1850"
+                    className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm font-semibold tabular-nums text-slate-900 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-white"
+                  />
+                  <select
+                    value={formData.details.areaUnit}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        details: { ...prev.details, areaUnit: e.target.value },
+                      }))
+                    }
+                    className="w-44 shrink-0 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-white"
+                  >
+                    {AREA_UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Land Sarat (Tenure)</label>
+                <select
+                  value={formData.details.landSarat}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      details: { ...prev.details, landSarat: e.target.value },
+                    }))
+                  }
+                  className={inputClass}
+                >
+                  {LAND_SARAT_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Property Title Status</label>
+                <select
+                  value={formData.details.propertyTitleStatus}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      details: { ...prev.details, propertyTitleStatus: e.target.value },
+                    }))
+                  }
+                  className={inputClass}
+                >
+                  {PROPERTY_TITLE_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Category-Specific Specs */}
+            {formData.category === 'plot_land' ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>Plot Area (Sq Yards)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.details.plotArea ?? ''}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        details: {
+                          ...prev.details,
+                          plotArea: e.target.value ? Number(e.target.value) : undefined,
+                        },
+                      }))
+                    }
+                    placeholder="e.g. 500"
+                    className={`${inputClass} tabular-nums`}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Soil Type</label>
+                  <select
+                    value={formData.details.soilType}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        details: { ...prev.details, soilType: e.target.value },
+                      }))
+                    }
+                    className={inputClass}
+                  >
+                    <option value="">Select Soil Type</option>
+                    {SOIL_TYPE_OPTIONS.map((soil) => (
+                      <option key={soil} value={soil}>
+                        {soil}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {formData.category === 'residential' && (
+                  <div>
+                    <label className={labelClass}>Bedrooms</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formData.details.bedrooms}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          details: { ...prev.details, bedrooms: Number(e.target.value) },
+                        }))
+                      }
+                      className={`${inputClass} tabular-nums`}
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className={labelClass}>
+                    {formData.category === 'commercial' ? 'Washrooms' : 'Bathrooms'}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.details.bathrooms}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        details: { ...prev.details, bathrooms: Number(e.target.value) },
+                      }))
+                    }
+                    className={`${inputClass} tabular-nums`}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Carpet Area (sq.ft)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.details.carpetArea}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        details: { ...prev.details, carpetArea: Number(e.target.value) },
+                      }))
+                    }
+                    className={`${inputClass} tabular-nums`}
+                  />
+                </div>
+                <div className={formData.category === 'commercial' ? 'col-span-2' : ''}>
+                  <label className={labelClass}>Furnishing</label>
+                  <select
+                    value={formData.details.furnishing}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        details: { ...prev.details, furnishing: e.target.value },
+                      }))
+                    }
+                    className={inputClass}
+                  >
+                    <option value="unfurnished">Unfurnished</option>
+                    <option value="semi">Semi-Furnished</option>
+                    <option value="furnished">Fully Furnished</option>
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {/* Amenities Multi-Select Chips */}
+            <div>
+              <span className={labelClass}>Amenities &amp; Features</span>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {availableAmenities.map((amenity) => {
+                  const selected = formData.amenities.includes(amenity);
+                  return (
+                    <button
+                      key={amenity}
+                      type="button"
+                      onClick={() => handleAmenityToggle(amenity)}
+                      className={`min-h-[40px] rounded-full px-3.5 text-xs font-medium transition-all ${
+                        selected
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {amenity}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Photos, Video & PDF Uploads */}
+            <div className="space-y-4 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/40">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-semibold text-slate-800 dark:text-white">
+                    Photos, Video &amp; Documents
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Upload property images, walkthrough video, or brochure/floor plan PDFs
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowUrlInput((v) => !v)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Image URL
+                </button>
+              </div>
+
+              {uploadError && (
+                <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600 dark:bg-rose-500/15 dark:text-rose-300">
+                  {uploadError}
+                </p>
+              )}
+
+              {/* Upload Buttons */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <label className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                  {uploadingMedia === 'photos' ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+                  ) : (
+                    <UploadCloud className="h-4 w-4 text-indigo-500" />
+                  )}
+                  <span>Upload Photos</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => handleMediaUpload(e.target.files, 'photos')}
+                  />
+                </label>
+
+                <label className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                  {uploadingMedia === 'video' ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+                  ) : (
+                    <Video className="h-4 w-4 text-indigo-500" />
+                  )}
+                  <span>{formData.videoUrl ? 'Replace Video' : 'Upload Video'}</span>
+                  <input
+                    type="file"
+                    accept="video/*"
+                    className="hidden"
+                    onChange={(e) => handleMediaUpload(e.target.files, 'video')}
+                  />
+                </label>
+
+                <label className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                  {uploadingMedia === 'pdf' ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+                  ) : (
+                    <FileText className="h-4 w-4 text-indigo-500" />
+                  )}
+                  <span>Upload PDF</span>
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => handleMediaUpload(e.target.files, 'pdf')}
+                  />
+                </label>
+              </div>
+
+              {/* Optional Manual Image URL */}
+              {showUrlInput && (
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={manualImageUrl}
+                    onChange={(e) => setManualImageUrl(e.target.value)}
+                    placeholder="https://example.com/photo.jpg"
+                    className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!manualImageUrl.trim()) return;
+                      setFormData((prev) => ({
+                        ...prev,
+                        images: [
+                          ...prev.images,
+                          { url: manualImageUrl.trim(), isCover: prev.images.length === 0 },
+                        ],
+                      }));
+                      setManualImageUrl('');
+                      setShowUrlInput(false);
+                    }}
+                    className="min-h-[42px] shrink-0 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white"
+                  >
+                    Add
+                  </button>
+                </div>
+              )}
+
+              {/* Uploaded Photos Grid */}
+              {formData.images.length > 0 && (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {formData.images.map((img, idx) => (
+                    <div
+                      key={`${img.url}-${idx}`}
+                      className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-200 dark:bg-slate-700"
+                    >
+                      <img
+                        src={img.url}
+                        alt={`Property photo ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              images: prev.images.map((item, i) => ({
+                                ...item,
+                                isCover: i === idx,
+                              })),
+                            }))
+                          }
+                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold backdrop-blur ${
+                            img.isCover
+                              ? 'bg-amber-500 text-white'
+                              : 'bg-black/60 text-white hover:bg-black/80'
+                          }`}
+                        >
+                          <Star className="h-2.5 w-2.5" />
+                          {img.isCover ? 'Cover' : 'Set Cover'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              images: prev.images.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          aria-label="Remove photo"
+                          className="rounded-lg bg-black/60 p-1.5 text-white hover:bg-rose-600"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Video & Document Pills */}
+              {(formData.videoUrl || formData.documents.length > 0) && (
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {formData.videoUrl && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      <Video className="h-3.5 w-3.5" />
+                      Video attached
+                    </span>
+                  )}
+                  {formData.documents.map((doc, idx) => (
+                    <span
+                      key={`${doc.url}-${idx}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200/70 px-2.5 py-1.5 font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      {doc.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Ready to Publish Summary Strip */}
+            <div className="rounded-2xl bg-indigo-50/70 p-4 dark:bg-indigo-500/10">
+              <div className="flex items-start gap-2.5">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                <div className="text-xs">
+                  <p className="font-semibold text-indigo-950 dark:text-indigo-200">
+                    Ready to {mode === 'edit' ? 'save changes' : 'publish'}
+                  </p>
+                  <p className="mt-1 text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold">{formData.propertyType}</span> •{' '}
+                    {formData.details.propertyCondition} •{' '}
+                    <span className="font-semibold tabular-nums">
+                      {formatPrice(formData.price)}
+                    </span>{' '}
+                    • {formData.location.city || 'City'}
+                    {formData.location.pincode ? ` (${formData.location.pincode})` : ''} •{' '}
+                    {formData.visibility === 'private' ? 'Private Link' : 'Public'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Sticky Mobile Bottom Action Bar */}
+      <div className="sticky bottom-0 z-20 -mx-4 mt-5 flex items-center justify-between gap-3 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-[#0E1626]/95 sm:static sm:mx-0 sm:mt-6 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
+        {step > 1 ? (
+          <button
+            type="button"
+            onClick={() => goToStep(step - 1)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-100 px-5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </button>
+        ) : (
+          <div />
+        )}
+
+        {step < 3 ? (
+          <button
+            type="button"
+            onClick={() => goToStep(step + 1)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
+          >
+            Continue
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleSubmit}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 disabled:opacity-60"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {mode === 'edit' ? 'Saving...' : 'Publishing...'}
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-4 w-4" />
+                {mode === 'edit' ? 'Save Changes' : 'Publish Property'}
+              </>
+            )}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

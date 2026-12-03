@@ -144,6 +144,46 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
 
   return (
     <div className="space-y-4">
+      {/* Pin Code First (Auto-fills State, District, Taluka, City & Village via India Post) */}
+      <div className="rounded-2xl bg-indigo-50/70 p-4 dark:bg-indigo-500/10">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="sm:w-56">
+            <label className="block text-xs font-semibold text-indigo-950 dark:text-indigo-200">
+              Pin Code *
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={location.pincode}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/[^\d]/g, '').slice(0, 6);
+                  onChange((prev) => ({ ...prev, pincode: val }));
+                }}
+                placeholder="e.g. 380015"
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm font-semibold tracking-wider text-slate-900 outline-none focus:border-indigo-500 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-white"
+              />
+              {pinLoading && (
+                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-indigo-500" />
+              )}
+            </div>
+          </div>
+          <div className="flex-1 text-xs text-slate-600 dark:text-slate-300 sm:pb-2.5">
+            {pinMessage && !pinLoading ? (
+              <p className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{pinMessage}</span>
+              </p>
+            ) : (
+              <p className="text-slate-500 dark:text-slate-400">
+                Enter 6-digit PIN to auto-fill State, District, Taluka, City &amp; Village via India Post.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Row 1: State, District, Taluka */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {/* State */}
@@ -302,8 +342,8 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
         </div>
       </div>
 
-      {/* Row 2: City, Village / Locality, Pin Code */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {/* Row 2: City, Village / Locality */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* City */}
         <div>
           <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -409,38 +449,6 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
               ))}
               <option value={OTHER_OPTION}>Other (Enter manually)</option>
             </select>
-          )}
-        </div>
-
-        {/* Pin Code (with India Post API auto-lookup) */}
-        <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Pin Code *{' '}
-            <span className="font-normal text-[10.5px] text-indigo-500">
-              (Auto-fills via India Post)
-            </span>
-          </label>
-          <div className="relative">
-            <input
-              type="text"
-              maxLength={6}
-              value={location.pincode}
-              onChange={(e) => {
-                const val = e.target.value.replace(/[^\d]/g, '').slice(0, 6);
-                onChange((prev) => ({ ...prev, pincode: val }));
-              }}
-              placeholder="e.g. 380015"
-              className={inputClass}
-            />
-            {pinLoading && (
-              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-indigo-500" />
-            )}
-          </div>
-          {pinMessage && !pinLoading && (
-            <p className="mt-1 flex items-center gap-1 text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="h-3 w-3 shrink-0" />
-              <span>{pinMessage}</span>
-            </p>
           )}
         </div>
       </div>
