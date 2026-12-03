@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
+import { LocationHierarchyFields } from '@/components/property/LocationHierarchyFields';
 import { reverseGeocode, type PlaceSearchResult, type PolygonAreaResult } from '@/lib/geo';
 import {
   PROPERTY_SUBTYPES_BY_CATEGORY,
@@ -234,13 +235,17 @@ export default function EditPropertyPage() {
       setIsReverseGeocoding(true);
       try {
         const geo = await reverseGeocode(lat, lng);
-        if (geo.city || geo.locality || geo.pincode || geo.address) {
+        if (geo.city || geo.locality || geo.pincode || geo.address || geo.state || geo.district) {
           setFormData((prev) => ({
             ...prev,
             location: {
               ...prev.location,
+              state: geo.state || prev.location.state,
+              district: geo.district || prev.location.district,
+              taluka: geo.taluka || prev.location.taluka,
               city: geo.city || prev.location.city,
               locality: geo.locality || prev.location.locality,
+              village: geo.village || geo.locality || prev.location.village,
               society: geo.society !== undefined ? geo.society : prev.location.society,
               pincode: geo.pincode || prev.location.pincode,
               address: geo.address || prev.location.address,
@@ -635,70 +640,18 @@ export default function EditPropertyPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">State *</label>
-                <input
-                  type="text"
-                  value={formData.location.state}
-                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, state: e.target.value } })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">District *</label>
-                <input
-                  type="text"
-                  value={formData.location.district}
-                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, district: e.target.value } })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Taluka *</label>
-                <input
-                  type="text"
-                  value={formData.location.taluka}
-                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, taluka: e.target.value } })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">City *</label>
-                <input
-                  type="text"
-                  value={formData.location.city}
-                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, city: e.target.value } })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Village / Locality *</label>
-                <input
-                  type="text"
-                  value={formData.location.locality}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      location: { ...formData.location, locality: e.target.value, village: e.target.value },
-                    })
-                  }
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Pin Code *</label>
-                <input
-                  type="text"
-                  value={formData.location.pincode}
-                  onChange={(e) => setFormData({ ...formData, location: { ...formData.location, pincode: e.target.value } })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-            </div>
+            <LocationHierarchyFields
+              location={formData.location}
+              onChange={(updater) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  location: {
+                    ...prev.location,
+                    ...updater(prev.location),
+                  },
+                }))
+              }
+            />
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Society / Project</label>

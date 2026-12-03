@@ -69,8 +69,12 @@ export async function reverseGeocode(
   lng: number
 ): Promise<{
   address?: string;
+  state?: string;
+  district?: string;
+  taluka?: string;
   city?: string;
   locality?: string;
+  village?: string;
   pincode?: string;
   society?: string;
 }> {
@@ -88,14 +92,23 @@ export async function reverseGeocode(
     const data = await res.json();
     const addr = data.address || {};
 
+    const state = addr.state || '';
+    const district = (addr.state_district || addr.district || '').replace(/\s+District$/i, '').trim();
+    const taluka = (addr.county || addr.subdistrict || '').replace(/\s+Taluka$/i, '').trim();
     const city =
-      addr.city || addr.town || addr.municipality || addr.state_district || '';
+      addr.city || addr.town || addr.municipality || district || '';
+    const village =
+      addr.village ||
+      addr.suburb ||
+      addr.neighbourhood ||
+      addr.quarter ||
+      '';
     const locality =
       addr.suburb ||
       addr.neighbourhood ||
       addr.quarter ||
       addr.village ||
-      addr.county ||
+      taluka ||
       '';
     const society =
       addr.building ||
@@ -118,13 +131,77 @@ export async function reverseGeocode(
 
     return {
       address: fullAddress,
+      state,
+      district,
+      taluka,
       city,
       locality,
+      village,
       pincode,
       society,
     };
   } catch {
     return {};
+  }
+}
+
+export interface PincodeLookupResult {
+  state: string;
+  district: string;
+  taluka: string;
+  city: string;
+  villages: string[];
+}
+
+// India Post Pincode API lookup (https://api.postalpincode.in/pincode/{PINCODE})
+export async function lookupPincode(
+  pincode: string,
+  signal?: AbortSignal
+): Promise<PincodeLookupResult | null> {
+  const cleanPin = pincode.trim();
+  if (!/^\d{6}$/.test(cleanPin)) return null;
+
+  try {
+    const res = await fetch(`https://api.postalpincode.in/pincode/${cleanPin}`, {
+      signal,
+    });
+    if (!res.ok) return null;
+    const payload = await res.json();
+    const first = Array.isArray(payload) ? payload[0] : null;
+    if (!first || first.Status !== 'Success' || !Array.isArray(first.PostOffice) || first.PostOffice.length === 0) {
+      return null;
+    }
+
+    const offices = first.PostOffice as Array<{
+      Name?: string;
+      Block?: string;
+      District?: string;
+      Division?: string;
+      State?: string;
+    }>;
+
+    const primary = offices[0];
+    const state = primary.State?.trim() || '';
+    const district = primary.District?.trim() || '';
+    const rawBlock = primary.Block?.trim();
+    const taluka =
+      rawBlock && rawBlock !== 'NA' ? rawBlock : district;
+    const rawDiv = primary.Division?.trim() || '';
+    const city =
+      rawDiv.replace(/\s+(City|East|West|North|South)\s+Division$/i, '').replace(/\s+Division$/i, '').trim() ||
+      district;
+
+    const villages = Array.from(
+      new Set(
+        offices
+          .map((o) => o.Name?.trim())
+          .filter((name): name is string => Boolean(name))
+      )
+    );
+
+    return { state, district, taluka, city, villages };
+  } catch {
+    return null;
   }
 }
 
