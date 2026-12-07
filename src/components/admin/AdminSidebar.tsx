@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   Users,
   Database,
-  ExternalLink,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -87,7 +86,7 @@ export function AdminSidebar({
 
   const navGroups = [
     {
-      label: 'Core',
+      label: 'Overview',
       items: [
         {
           name: 'Dashboard',
@@ -98,17 +97,17 @@ export function AdminSidebar({
       ],
     },
     {
-      label: 'Moderation & Queues',
+      label: 'Approvals',
       items: [
         {
-          name: 'Property Queue',
+          name: 'Properties',
           href: '/admin/properties',
           icon: Building2,
           badge: pendingCounts.properties > 0 ? pendingCounts.properties : null,
           badgeTone: 'amber',
         },
         {
-          name: 'Agent Verification',
+          name: 'Agents',
           href: '/admin/agents',
           icon: ShieldCheck,
           badge: pendingCounts.agents > 0 ? pendingCounts.agents : null,
@@ -117,30 +116,18 @@ export function AdminSidebar({
       ],
     },
     {
-      label: 'Management',
+      label: 'Manage',
       items: [
         {
-          name: 'User Directory',
+          name: 'Users',
           href: '/admin/users',
           icon: Users,
           badge: null,
         },
         {
-          name: 'Master Data',
+          name: 'Cities & Options',
           href: '/admin/master-data',
           icon: Database,
-          badge: null,
-        },
-      ],
-    },
-    {
-      label: 'Live Portal',
-      items: [
-        {
-          name: 'View Consumer Site',
-          href: '/',
-          icon: ExternalLink,
-          external: true,
           badge: null,
         },
       ],
@@ -245,12 +232,9 @@ export function AdminSidebar({
                 <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
                   {user?.name || 'Administrator'}
                 </p>
-                <div className="flex items-center gap-1.5">
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  <span className="text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
-                    Super Admin
-                  </span>
-                </div>
+                <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                  Admin
+                </p>
               </div>
             </div>
 

@@ -410,7 +410,8 @@ export function LocationPickerMap({
       const cur = markerRef.current.getLatLng();
       if (Math.abs(cur.lat - lat) > 0.0001 || Math.abs(cur.lng - lng) > 0.0001) {
         markerRef.current.setLatLng([lat, lng]);
-        mapInstanceRef.current.panTo([lat, lng]);
+        const targetZoom = Math.max(mapInstanceRef.current.getZoom(), 13);
+        mapInstanceRef.current.flyTo([lat, lng], targetZoom, { duration: 0.8 });
       }
     }
   }, [lat, lng]);

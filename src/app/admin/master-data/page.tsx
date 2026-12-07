@@ -68,7 +68,7 @@ export default function AdminMasterDataPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this taxonomy record?')) return;
+    if (!confirm('Are you sure you want to delete this item?')) return;
     try {
       await api.delete(`/api/v1/master-data/${id}`);
       fetchItems();
@@ -88,8 +88,8 @@ export default function AdminMasterDataPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Taxonomy & Master Data"
-        subtitle="Manage standardized cities, localities, property types, and search filter amenities."
+        title="Cities & Options"
+        subtitle="Add or remove cities, areas, property types, and amenities shown in search filters."
         icon={Database}
         actions={
           <div className="flex items-center gap-2">
@@ -105,7 +105,7 @@ export default function AdminMasterDataPage() {
               className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
             >
               <Plus className="h-4 w-4" />
-              <span>Add Entry</span>
+              <span>Add New</span>
             </button>
           </div>
         }
@@ -120,7 +120,7 @@ export default function AdminMasterDataPage() {
         tabs={{
           items: [
             { id: 'city', label: 'Cities' },
-            { id: 'locality', label: 'Localities' },
+            { id: 'locality', label: 'Areas / Localities' },
             { id: 'property_type', label: 'Property Types' },
             { id: 'amenity', label: 'Amenities' },
           ],
@@ -132,8 +132,8 @@ export default function AdminMasterDataPage() {
           filteredItems.length === 0
             ? {
                 icon: Database,
-                title: 'No taxonomy entries found',
-                description: `No records exist for the "${type.replace('_', ' ')}" collection. Tap "Add Entry" to create one.`,
+                title: 'No items found',
+                description: `No ${type.replace('_', ' ')} items yet. Click "Add New" to create one.`,
               }
             : undefined
         }
@@ -141,9 +141,9 @@ export default function AdminMasterDataPage() {
         <table className="w-full text-left text-xs">
           <thead className="border-b border-slate-200/80 bg-slate-50/50 text-slate-500 uppercase tracking-wider dark:border-slate-700/60 dark:bg-[#0E1626]/40 dark:text-slate-400">
             <tr>
-              <th className="px-5 py-3.5 font-semibold">Entry Name</th>
-              <th className="px-5 py-3.5 font-semibold">Taxonomy Type</th>
-              <th className="px-5 py-3.5 font-semibold">Metadata</th>
+              <th className="px-5 py-3.5 font-semibold">Name</th>
+              <th className="px-5 py-3.5 font-semibold">Type</th>
+              <th className="px-5 py-3.5 font-semibold">Category</th>
               <th className="px-5 py-3.5 font-semibold">Status</th>
               <th className="px-5 py-3.5 text-right font-semibold">Actions</th>
             </tr>

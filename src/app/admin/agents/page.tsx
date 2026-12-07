@@ -128,8 +128,8 @@ export default function AdminAgentsPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Broker & Agent Verification Queue"
-        subtitle="Validate agent identity proof, RERA registration numbers, and agency licenses."
+        title="Agents"
+        subtitle="Check agent details and ID proof, then approve or reject their account."
         icon={ShieldCheck}
         actions={
           <button
@@ -146,14 +146,14 @@ export default function AdminAgentsPage() {
         search={{
           value: search,
           onChange: setSearch,
-          placeholder: 'Search by broker name, agency, RERA...',
+          placeholder: 'Search by agent name, agency, or license...',
         }}
         tabs={{
           items: [
-            { id: 'pending', label: 'Pending KYC', count: pendingCount },
-            { id: 'approved', label: 'Verified Brokers' },
+            { id: 'pending', label: 'Waiting Approval', count: pendingCount },
+            { id: 'approved', label: 'Approved' },
             { id: 'rejected', label: 'Rejected' },
-            { id: 'all', label: 'All Records' },
+            { id: 'all', label: 'All' },
           ],
           activeId: statusFilter,
           onChange: setStatusFilter,
@@ -163,8 +163,8 @@ export default function AdminAgentsPage() {
           filteredAgents.length === 0
             ? {
                 icon: ShieldCheck,
-                title: 'No broker applications found',
-                description: `There are currently no agents matching the "${statusFilter}" filter criteria.`,
+                title: 'No agents found',
+                description: 'No agent requests match your current filter.',
               }
             : undefined
         }
@@ -172,10 +172,10 @@ export default function AdminAgentsPage() {
         <table className="w-full text-left text-xs">
           <thead className="border-b border-slate-200/80 bg-slate-50/50 text-slate-500 uppercase tracking-wider dark:border-slate-700/60 dark:bg-[#0E1626]/40 dark:text-slate-400">
             <tr>
-              <th className="px-5 py-3.5 font-semibold">Broker Details</th>
-              <th className="px-5 py-3.5 font-semibold">Agency &amp; RERA</th>
+              <th className="px-5 py-3.5 font-semibold">Agent</th>
+              <th className="px-5 py-3.5 font-semibold">Agency &amp; License</th>
               <th className="px-5 py-3.5 font-semibold">Contact</th>
-              <th className="px-5 py-3.5 font-semibold">KYC Status</th>
+              <th className="px-5 py-3.5 font-semibold">Status</th>
               <th className="px-5 py-3.5 font-semibold">Applied</th>
               <th className="px-5 py-3.5 text-right font-semibold">Actions</th>
             </tr>

@@ -205,6 +205,50 @@ export async function lookupPincode(
   }
 }
 
+export interface LocationSuggestion {
+  value: string;
+  label: string;
+  subtitle?: string;
+  state?: string;
+  district?: string;
+  taluka?: string;
+  city?: string;
+  locality?: string;
+  pincode?: string;
+  source?: 'india-post' | 'osm' | 'local';
+}
+
+export async function searchLocationSuggestions(params: {
+  query: string;
+  type: 'district' | 'taluka' | 'city' | 'locality' | 'street';
+  state?: string;
+  district?: string;
+  taluka?: string;
+  city?: string;
+  signal?: AbortSignal;
+}): Promise<LocationSuggestion[]> {
+  const q = params.query.trim();
+  if (q.length < 2) return [];
+
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  const url = new URL(`${baseUrl}/api/v1/locations/search`);
+  url.searchParams.set('q', q);
+  url.searchParams.set('type', params.type);
+  if (params.state) url.searchParams.set('state', params.state);
+  if (params.district) url.searchParams.set('district', params.district);
+  if (params.taluka) url.searchParams.set('taluka', params.taluka);
+  if (params.city) url.searchParams.set('city', params.city);
+
+  try {
+    const res = await fetch(url.toString(), { signal: params.signal });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { data?: LocationSuggestion[] };
+    return Array.isArray(json?.data) ? json.data : [];
+  } catch {
+    return [];
+  }
+}
+
 // Common city landmarks reference hub
 export interface LandmarkItem {
   name: string;
@@ -239,6 +283,89 @@ export function getNearbyHubs(lat: number, lng: number): LandmarkItem[] {
 }
 
 // In-map Place Search via OpenStreetMap Nominatim
+export async function forwardGeocodeLocation(
+  params: {
+    state?: string;
+    district?: string;
+    taluka?: string;
+    city?: string;
+    locality?: string;
+    pincode?: string;
+    address?: string;
+  },
+  signal?: AbortSignal
+): Promise<{ lat: number; lng: number } | null> {
+  const dedupeParts = (parts: Array<string | undefined>): string => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of parts) {
+      const val = (raw || '').trim();
+      if (!val) continue;
+      const key = val.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(val);
+      }
+    }
+    return out.join(', ');
+  };
+
+  const candidates = [
+    dedupeParts([
+      params.address,
+      params.locality,
+      params.city,
+      params.taluka,
+      params.district,
+      params.state,
+      params.pincode,
+      'India',
+    ]),
+    dedupeParts([
+      params.locality,
+      params.city,
+      params.taluka,
+      params.district,
+      params.state,
+      params.pincode,
+      'India',
+    ]),
+    dedupeParts([
+      params.city,
+      params.taluka,
+      params.district,
+      params.state,
+      'India',
+    ]),
+  ].filter((q, idx, arr) => q && q !== 'India' && arr.indexOf(q) === idx);
+
+  for (const query of candidates) {
+    if (signal?.aborted) return null;
+    try {
+      const url = new URL('https://photon.komoot.io/api/');
+      url.searchParams.set('q', query);
+      url.searchParams.set('limit', '1');
+      url.searchParams.set('lang', 'en');
+      url.searchParams.set('bbox', '68.1,6.5,97.4,35.7');
+
+      const res = await fetch(url.toString(), { signal });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          features?: Array<{ geometry?: { coordinates?: [number, number] } }>;
+        };
+        const coords = data?.features?.[0]?.geometry?.coordinates;
+        if (coords && coords.length === 2) {
+          return { lat: coords[1], lng: coords[0] };
+        }
+      }
+    } catch {
+      if (signal?.aborted) return null;
+    }
+  }
+
+  return null;
+}
+
 export interface PlaceSearchResult {
   lat: number;
   lng: number;

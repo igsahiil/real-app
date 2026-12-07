@@ -2,9 +2,8 @@
 
 import React, { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
-import { Lock, Mail, ArrowRight, AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
+import { Lock, Mail, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 
 function AdminLoginForm() {
   const router = useRouter();
@@ -19,9 +18,9 @@ function AdminLoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     errorParam === 'forbidden'
-      ? 'Access Denied (403 Forbidden): Administrator privileges required. Please sign in with an admin account.'
+      ? 'You need an admin account to view this page. Please sign in as an admin.'
       : errorParam === 'unauthorized'
-        ? 'Your session has expired (401 Unauthorized). Please sign in to continue.'
+        ? 'Your session expired. Please sign in again.'
         : null
   );
 
@@ -33,7 +32,7 @@ function AdminLoginForm() {
     try {
       const res = await login(email, password);
       if (res.user.role !== 'admin') {
-        setError('Access denied: your account does not hold administrator privileges.');
+        setError('This account does not have admin access.');
         return;
       }
       const destination = redirectParam.startsWith('/admin') ? redirectParam : '/admin/dashboard';
@@ -52,17 +51,6 @@ function AdminLoginForm() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8 dark:bg-[#0E1626]">
       <div className="w-full max-w-md">
-        {/* Top Return Link */}
-        <div className="mb-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-black dark:text-slate-400 dark:hover:text-white"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Return to Public Portal
-          </Link>
-        </div>
-
         {/* Card */}
         <div className="rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xl dark:border-slate-700/60 dark:bg-[#1C2536]">
           {/* Header */}
@@ -74,10 +62,10 @@ function AdminLoginForm() {
               <img src="/logo-dark.png" alt="RV Group Ltd" className="hidden h-full w-full object-cover dark:block" />
             </div>
             <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-              RV GROUP <span className="text-sm font-bold text-slate-500 dark:text-slate-400">ADMIN</span>
+              Admin Sign In
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Property &amp; Justice Administration &amp; Moderation Suite
+              Sign in to manage properties, agents, and users.
             </p>
           </div>
 
@@ -93,7 +81,7 @@ function AdminLoginForm() {
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Administrator Email
+                Admin Email
               </label>
               <div className="relative mt-1.5">
                 <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />

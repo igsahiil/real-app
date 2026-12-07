@@ -7,15 +7,17 @@ import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { LocationHierarchyFields } from '@/components/property/LocationHierarchyFields';
-import { reverseGeocode, type PlaceSearchResult, type PolygonAreaResult } from '@/lib/geo';
+import {
+  reverseGeocode,
+  forwardGeocodeLocation,
+  type PlaceSearchResult,
+  type PolygonAreaResult,
+} from '@/lib/geo';
 import {
   PROPERTY_SUBTYPES_BY_CATEGORY,
   AREA_UNITS,
   LAND_SARAT_OPTIONS,
   PROPERTY_TITLE_OPTIONS,
-  PROPERTY_CONDITION_OPTIONS,
-  ROAD_DETAILS_OPTIONS,
-  FACING_OPTIONS,
   SOIL_TYPE_OPTIONS,
   RESIDENTIAL_COMMERCIAL_AMENITIES,
   LAND_AMENITIES,
@@ -55,13 +57,6 @@ const STEPS = [
   { id: 3, label: 'Details & Photos', shortLabel: 'Details' },
 ] as const;
 
-const CONDITION_SHORT_LABELS: Record<string, string> = {
-  'New / Fresh Construction': 'New',
-  'Resale / Old Property': 'Resale',
-  'Under Construction': 'Under Construction',
-  'Ready to Move': 'Ready to Move',
-};
-
 const CATEGORY_CARDS = [
   { id: 'residential', label: 'Residential', hint: 'Homes & Flats', icon: Building2 },
   { id: 'commercial', label: 'Commercial', hint: 'Shops & Offices', icon: Briefcase },
@@ -91,6 +86,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
   const [showGovtRecords, setShowGovtRecords] = useState(false);
   const reverseGeoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const skipNextReverseGeoRef = useRef(false);
+  const skipNextForwardGeoRef = useRef(true);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -313,6 +309,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
       try {
         const geo = await reverseGeocode(lat, lng);
         if (geo.city || geo.locality || geo.pincode || geo.address || geo.state || geo.district) {
+          skipNextForwardGeoRef.current = true;
           setFormData((prev) => ({
             ...prev,
             location: {
@@ -337,6 +334,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
 
   const handlePlaceSelect = (place: PlaceSearchResult) => {
     skipNextReverseGeoRef.current = true;
+    skipNextForwardGeoRef.current = true;
     setFormData((prev) => ({
       ...prev,
       location: {
@@ -351,6 +349,58 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
       },
     }));
   };
+
+  // Forward-geocode form location fields -> update map coordinates automatically
+  const {
+    state: locState,
+    district: locDistrict,
+    taluka: locTaluka,
+    city: locCity,
+    locality: locLocality,
+    pincode: locPincode,
+    address: locAddress,
+  } = formData.location;
+
+  useEffect(() => {
+    if (skipNextForwardGeoRef.current) {
+      skipNextForwardGeoRef.current = false;
+      return;
+    }
+
+    if (!locState && !locDistrict && !locCity && !locLocality && !locPincode) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const coords = await forwardGeocodeLocation(
+        {
+          state: locState,
+          district: locDistrict,
+          taluka: locTaluka,
+          city: locCity,
+          locality: locLocality,
+          pincode: locPincode,
+          address: locAddress,
+        },
+        controller.signal
+      );
+      if (controller.signal.aborted || !coords) return;
+
+      setFormData((prev) => ({
+        ...prev,
+        location: {
+          ...prev.location,
+          coordinates: [coords.lng, coords.lat],
+        },
+      }));
+    }, 600);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [locState, locDistrict, locTaluka, locCity, locLocality, locPincode, locAddress]);
 
   const handleMediaUpload = async (
     fileList: FileList | null,
@@ -706,35 +756,6 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
               </div>
             </div>
 
-            {/* One-Tap Possession / Condition Pills */}
-            <div>
-              <span className={labelClass}>Possession</span>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {PROPERTY_CONDITION_OPTIONS.map((cond) => {
-                  const active = formData.details.propertyCondition === cond;
-                  return (
-                    <button
-                      key={cond}
-                      type="button"
-                      onClick={() =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          details: { ...prev.details, propertyCondition: cond },
-                        }))
-                      }
-                      className={`min-h-[42px] rounded-full px-4 text-xs font-semibold transition-all ${
-                        active
-                          ? 'bg-indigo-600 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      {CONDITION_SHORT_LABELS[cond] || cond}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Negotiable + Maintenance Row */}
             <div className="flex flex-wrap items-center gap-4 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/50">
               <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -906,7 +927,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                       Land &amp; Govt Records (Optional)
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Survey, TP/FP, Road, Facing
+                      Survey, TP/FP
                     </p>
                   </div>
                 </div>
@@ -948,46 +969,6 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                       placeholder="e.g. TP 50 / FP 18"
                       className={inputClass}
                     />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Road Width</label>
-                    <select
-                      value={formData.details.roadDetails}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          details: { ...prev.details, roadDetails: e.target.value },
-                        }))
-                      }
-                      className={inputClass}
-                    >
-                      <option value="">Select Road Width</option>
-                      {ROAD_DETAILS_OPTIONS.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={labelClass}>Facing</label>
-                    <select
-                      value={formData.details.facing}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          details: { ...prev.details, facing: e.target.value },
-                        }))
-                      }
-                      className={inputClass}
-                    >
-                      <option value="">Select Facing</option>
-                      {FACING_OPTIONS.map((f) => (
-                        <option key={f} value={f}>
-                          {f}
-                        </option>
-                      ))}
-                    </select>
                   </div>
                 </div>
               )}

@@ -29,6 +29,15 @@ type PopulatedAgent = { _id?: string; name?: string; email?: string; phone?: str
 export default function AdminPropertiesPage() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [statusFilter, setStatusFilter] = useState('all');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search).get('status');
+      if (sp && ['all', 'pending', 'approved', 'rejected'].includes(sp)) {
+        setStatusFilter(sp);
+      }
+    }
+  }, []);
   const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'public' | 'private'>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -169,8 +178,8 @@ export default function AdminPropertiesPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="All Platform Properties & Moderation"
-        subtitle="View all public and private listings across every agent, moderate submissions, and copy private share links."
+        title="Properties"
+        subtitle="Review, approve, or reject properties submitted by agents, and copy share links."
         icon={Building2}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -186,7 +195,7 @@ export default function AdminPropertiesPage() {
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
-                  {vis === 'all' ? 'All Visibility' : vis}
+                  {vis === 'all' ? 'All' : vis === 'public' ? 'Public' : 'Private Link'}
                 </button>
               ))}
             </div>
@@ -210,9 +219,9 @@ export default function AdminPropertiesPage() {
         }}
         tabs={{
           items: [
-            { id: 'all', label: 'All Properties' },
-            { id: 'pending', label: 'Pending Review', count: pendingCount },
-            { id: 'approved', label: 'Approved Live' },
+            { id: 'all', label: 'All' },
+            { id: 'pending', label: 'Needs Review', count: pendingCount },
+            { id: 'approved', label: 'Approved' },
             { id: 'rejected', label: 'Rejected' },
           ],
           activeId: statusFilter,

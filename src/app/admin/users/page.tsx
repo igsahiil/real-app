@@ -82,8 +82,8 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="User & Agent Directory"
-        subtitle="Manage user accounts, roles, access permissions, and account suspensions."
+        title="Users"
+        subtitle="View all accounts and block or unblock user access."
         icon={Users}
         actions={
           <button
@@ -104,10 +104,10 @@ export default function AdminUsersPage() {
         }}
         tabs={{
           items: [
-            { id: 'all', label: 'All Accounts' },
-            { id: 'user', label: 'Buyers & Users' },
-            { id: 'agent', label: 'Brokers' },
-            { id: 'admin', label: 'Administrators' },
+            { id: 'all', label: 'All' },
+            { id: 'user', label: 'Buyers' },
+            { id: 'agent', label: 'Agents' },
+            { id: 'admin', label: 'Admins' },
           ],
           activeId: roleFilter,
           onChange: setRoleFilter,

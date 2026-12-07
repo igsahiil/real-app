@@ -21,10 +21,21 @@ export default function LoginPage() {
 
     try {
       const data = await login(email, password);
-      if (data.user.role === 'agent') {
-        router.push('/agent/properties');
+      const redirectParam =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('redirect')
+          : null;
+      const safeRedirect =
+        redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
+          ? redirectParam
+          : null;
+
+      if (data.user.role === 'admin') {
+        router.replace('/admin/dashboard');
+      } else if (data.user.role === 'agent') {
+        router.push(safeRedirect || '/agent/properties');
       } else {
-        router.push('/');
+        router.push(safeRedirect || '/');
       }
     } catch (err: unknown) {
       const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message: string }).message) : 'Login failed. Please check your credentials.';
