@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import indiaHierarchyData from '@/data/india-admin-hierarchy.json';
 import { INDIA_LOCATIONS } from '@/constants/india-locations';
-import { lookupPincode, searchLocationSuggestions } from '@/lib/geo';
+import { lookupGovPincode, fetchGovVillages, type GovVillageItem } from '@/lib/geo';
 import { SearchableCombobox, ComboboxOption } from '@/components/ui/SearchableCombobox';
 import { Loader2, CheckCircle2 } from 'lucide-react';
 
@@ -44,7 +44,10 @@ function toOptions(items: string[], subtitle?: string): ComboboxOption[] {
   }));
 }
 
-function findCaseInsensitiveKey<T>(record: Record<string, T> | undefined, target: string): string | undefined {
+function findCaseInsensitiveKey<T>(
+  record: Record<string, T> | undefined,
+  target: string
+): string | undefined {
   if (!record || !target) return undefined;
   const lower = target.toLowerCase().trim();
   return Object.keys(record).find((k) => k.toLowerCase().trim() === lower);
@@ -62,7 +65,9 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
   const [pinMessage, setPinMessage] = useState<string | null>(null);
   const pinEditedByUserRef = React.useRef(false);
 
-  // Trigger India Post Pincode API lookup ONLY when the user manually edits the 6-digit pincode
+  const [govVillages, setGovVillages] = useState<GovVillageItem[]>([]);
+
+  // Trigger Official Govt (data.gov.in) PIN-code lookup ONLY when user edits the Pin Code input
   useEffect(() => {
     const pin = (location.pincode || '').trim();
     if (!/^\d{6}$/.test(pin)) {
@@ -79,13 +84,13 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     const timer = setTimeout(async () => {
       setPinLoading(true);
       setPinMessage(null);
-      const result = await lookupPincode(pin, controller.signal);
+      const result = await lookupGovPincode(pin, controller.signal);
       if (controller.signal.aborted) return;
 
       setPinLoading(false);
       if (result) {
         setPinVillages(result.villages);
-        setPinMessage(`India Post: ${result.villages.length} area(s) loaded for ${pin}`);
+        setPinMessage(`Govt Directory: ${result.villages.length} area(s) loaded for ${pin}`);
         onChange((prev) => ({
           ...prev,
           state: result.state || prev.state,
@@ -113,6 +118,29 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pincode]);
 
+  // Load official villages/areas from data.gov.in when State + District are selected
+  useEffect(() => {
+    if (!location.state || !location.district) {
+      setGovVillages([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    fetchGovVillages({
+      state: location.state,
+      district: location.district,
+      signal: controller.signal,
+    }).then((items) => {
+      if (!controller.signal.aborted) {
+        setGovVillages(items);
+      }
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [location.state, location.district]);
+
   const jsonStateKey = useMemo(
     () => findCaseInsensitiveKey(HIERARCHY, location.state),
     [location.state]
@@ -132,13 +160,14 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
   }, [location.state]);
 
   const districtOptions = useMemo<ComboboxOption[]>(() => {
+    if (!location.state) return [];
     const set = new Set<string>(districtsForState.map((d) => d.name));
     if (jsonStateData) {
       Object.keys(jsonStateData.districts).forEach((d) => set.add(d));
     }
     if (location.district) set.add(location.district);
     return toOptions(Array.from(set).sort((a, b) => a.localeCompare(b)));
-  }, [districtsForState, jsonStateData, location.district]);
+  }, [location.state, districtsForState, jsonStateData, location.district]);
 
   const activeDistrictObj = useMemo(() => {
     return districtsForState.find(
@@ -147,6 +176,7 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
   }, [districtsForState, location.district]);
 
   const talukaOptions = useMemo<ComboboxOption[]>(() => {
+    if (!location.district) return [];
     const set = new Set<string>(activeDistrictObj ? activeDistrictObj.talukas : []);
     if (jsonStateData) {
       const distKey = findCaseInsensitiveKey(jsonStateData.districts, location.district);
@@ -159,6 +189,7 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
   }, [activeDistrictObj, jsonStateData, location.district, location.taluka]);
 
   const cityOptions = useMemo<ComboboxOption[]>(() => {
+    if (!location.district && !location.taluka) return [];
     const set = new Set<string>();
     if (location.taluka) {
       const talukaCity = cleanTalukaCityName(location.taluka);
@@ -169,62 +200,65 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     } else if (location.district) {
       set.add(location.district);
     }
-    // Include taluka headquarters in the selected district as valid towns/cities
-    talukaOptions.forEach((t) => {
-      const cleaned = cleanTalukaCityName(t.value);
-      if (cleaned) set.add(cleaned);
-    });
-    // Only fall back to all state cities when neither district nor taluka is selected
-    if (!location.district && !location.taluka && jsonStateData) {
-      jsonStateData.cities.forEach((c) => set.add(c));
-    }
     if (location.city) set.add(location.city);
     return toOptions(Array.from(set));
-  }, [activeDistrictObj, jsonStateData, talukaOptions, location.district, location.taluka, location.city]);
+  }, [activeDistrictObj, location.district, location.taluka, location.city]);
 
   const localityOptions = useMemo<ComboboxOption[]>(() => {
-    const merged = new Set<string>();
-    pinVillages.forEach((v) => merged.add(v));
-    if (activeDistrictObj?.localitiesByCity?.[location.city]) {
-      activeDistrictObj.localitiesByCity[location.city].forEach((l) => merged.add(l));
-    }
-    if (activeDistrictObj) {
-      activeDistrictObj.talukas.forEach((t) => merged.add(t));
-    }
-    if (location.locality) merged.add(location.locality);
-    return toOptions(Array.from(merged));
-  }, [pinVillages, activeDistrictObj, location.city, location.locality]);
+    const result: ComboboxOption[] = [];
+    const seen = new Set<string>();
 
-  const searchRemoteLocality = useCallback(
+    const addOpt = (val: string, subtitle?: string, pincode?: string) => {
+      const k = val.trim().toLowerCase();
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      result.push({
+        value: val.trim(),
+        label: val.trim(),
+        subtitle,
+        meta: pincode ? { pincode } : undefined,
+      });
+    };
+
+    pinVillages.forEach((v) => addOpt(v));
+    if (location.city && activeDistrictObj?.localitiesByCity?.[location.city]) {
+      activeDistrictObj.localitiesByCity[location.city].forEach((l) => addOpt(l));
+    }
+    govVillages.forEach((g) =>
+      addOpt(g.name, g.pincode ? `PIN: ${g.pincode}` : undefined, g.pincode)
+    );
+    if (location.taluka) {
+      const cleaned = cleanTalukaCityName(location.taluka);
+      if (cleaned) addOpt(cleaned);
+    }
+    if (location.locality) addOpt(location.locality);
+
+    return result;
+  }, [pinVillages, activeDistrictObj, govVillages, location.city, location.taluka, location.locality]);
+
+  const searchGovVillagesAsync = useCallback(
     async (query: string, signal: AbortSignal): Promise<ComboboxOption[]> => {
-      const items = await searchLocationSuggestions({
-        query,
-        type: 'locality',
+      const items = await fetchGovVillages({
         state: location.state,
         district: location.district,
-        taluka: location.taluka,
-        city: location.city,
+        query,
         signal,
       });
       return items.map((item) => ({
-        value: item.value,
-        label: item.label,
-        subtitle: item.subtitle,
+        value: item.name,
+        label: item.name,
+        subtitle: item.pincode ? `PIN: ${item.pincode}` : undefined,
         meta: {
-          state: item.state,
-          district: item.district,
-          taluka: item.taluka,
-          city: item.city,
           pincode: item.pincode,
         },
       }));
     },
-    [location.state, location.district, location.taluka, location.city]
+    [location.state, location.district]
   );
 
   return (
     <div className="space-y-4">
-      {/* Pin Code First (Auto-fills State, District, Taluka, City & Village via India Post) */}
+      {/* Pin Code (Auto-fills State, District, Taluka, City & Village via data.gov.in) */}
       <div className="rounded-2xl bg-indigo-50/70 p-4 dark:bg-indigo-500/10">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="sm:w-56">
@@ -258,14 +292,14 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
               </p>
             ) : (
               <p className="text-slate-500 dark:text-slate-400">
-                Enter 6-digit PIN to auto-fill, or pick State, District, Taluka &amp; Area below
+                Enter 6-digit PIN or select State → District → Taluka → City → Village
               </p>
             )}
           </div>
         </div>
       </div>
 
-      {/* Row 1: State, District, Taluka (100% instant local JSON) */}
+      {/* Row 1: State, District, Taluka */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {/* State */}
         <div>
@@ -277,31 +311,14 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
             options={stateOptions}
             placeholder="Select or search State"
             onChange={(nextState) => {
-              const nextDistricts = INDIA_LOCATIONS[nextState] || [];
-              const firstDist = nextDistricts[0];
-              const nextJsonStateKey = findCaseInsensitiveKey(HIERARCHY, nextState);
-              const nextJsonDistricts = nextJsonStateKey
-                ? Object.keys(HIERARCHY[nextJsonStateKey].districts)
-                : [];
-              const resolvedDist = firstDist?.name || nextJsonDistricts[0] || '';
-              const nextJsonTalukas =
-                nextJsonStateKey && resolvedDist
-                  ? HIERARCHY[nextJsonStateKey].districts[resolvedDist] || []
-                  : [];
-              const firstCity = firstDist?.cities?.[0] || '';
-              const firstLoc =
-                (firstCity && firstDist?.localitiesByCity?.[firstCity]?.[0]) ||
-                firstDist?.talukas?.[0] ||
-                '';
-
               onChange((prev) => ({
                 ...prev,
                 state: nextState,
-                district: resolvedDist,
-                taluka: firstDist?.talukas?.[0] || nextJsonTalukas[0] || '',
-                city: firstCity,
-                locality: firstLoc,
-                village: firstLoc,
+                district: '',
+                taluka: '',
+                city: '',
+                locality: '',
+                village: '',
               }));
             }}
           />
@@ -315,30 +332,16 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
           <SearchableCombobox
             value={location.district}
             options={districtOptions}
-            placeholder="Select or search District"
-            emptyMessage="No matching district"
+            placeholder={location.state ? 'Select or search District' : 'Select State first'}
+            emptyMessage={location.state ? 'No matching district' : 'Please select a State first'}
             onChange={(val) => {
-              const distObj = districtsForState.find(
-                (d) => d.name.toLowerCase() === val.toLowerCase()
-              );
-              const jsonDistKey = jsonStateData
-                ? findCaseInsensitiveKey(jsonStateData.districts, val)
-                : undefined;
-              const jsonTalukas = jsonDistKey && jsonStateData ? jsonStateData.districts[jsonDistKey] : [];
-              const nextTaluka = distObj?.talukas?.[0] || jsonTalukas[0] || '';
-              const nextCity = distObj?.cities?.[0] || '';
-              const nextLoc =
-                (nextCity && distObj?.localitiesByCity?.[nextCity]?.[0]) ||
-                nextTaluka ||
-                '';
-
               onChange((prev) => ({
                 ...prev,
                 district: val,
-                taluka: nextTaluka,
-                city: nextCity || cleanTalukaCityName(nextTaluka) || '',
-                locality: nextLoc,
-                village: nextLoc,
+                taluka: '',
+                city: '',
+                locality: '',
+                village: '',
               }));
             }}
           />
@@ -352,29 +355,24 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
           <SearchableCombobox
             value={location.taluka}
             options={talukaOptions}
-            placeholder="Select or search Taluka"
-            emptyMessage="Type to enter custom Taluka"
+            placeholder={location.district ? 'Select or search Taluka' : 'Select District first'}
+            emptyMessage={
+              location.district ? 'Type to enter custom Taluka' : 'Please select a District first'
+            }
             onChange={(val) => {
-              const cleaned = cleanTalukaCityName(val);
-              const matchedCity =
-                activeDistrictObj?.cities.find(
-                  (c) => c.toLowerCase() === cleaned.toLowerCase()
-                ) || cleaned;
-              const nextLocalities = activeDistrictObj?.localitiesByCity?.[matchedCity];
-
               onChange((prev) => ({
                 ...prev,
                 taluka: val,
-                city: matchedCity || prev.city,
-                locality: prev.locality || nextLocalities?.[0] || '',
-                village: prev.village || nextLocalities?.[0] || '',
+                city: '',
+                locality: '',
+                village: '',
               }));
             }}
           />
         </div>
       </div>
 
-      {/* Row 2: City, Village / Locality */}
+      {/* Row 2: City, Village / Area / Locality */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* City */}
         <div>
@@ -384,15 +382,20 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
           <SearchableCombobox
             value={location.city}
             options={cityOptions}
-            placeholder="Select or search City"
-            emptyMessage="Type to enter custom City"
+            placeholder={
+              location.taluka || location.district ? 'Select or search City' : 'Select Taluka first'
+            }
+            emptyMessage={
+              location.taluka || location.district
+                ? 'Type to enter custom City'
+                : 'Please select a Taluka first'
+            }
             onChange={(val) => {
-              const nextLocalities = activeDistrictObj?.localitiesByCity?.[val];
               onChange((prev) => ({
                 ...prev,
                 city: val,
-                locality: nextLocalities?.[0] || prev.locality,
-                village: nextLocalities?.[0] || prev.village,
+                locality: '',
+                village: '',
               }));
             }}
           />
@@ -406,9 +409,11 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
           <SearchableCombobox
             value={location.locality}
             options={localityOptions}
-            onAsyncSearch={searchRemoteLocality}
-            placeholder="Search any Area, Village or Locality"
-            emptyMessage="Type 2+ letters to search every area & village"
+            groupAlphabetically={true}
+            maxOptions={500}
+            onAsyncSearch={searchGovVillagesAsync}
+            placeholder="Select or search Village / Area"
+            emptyMessage="Type 2+ letters to search Govt Village Directory"
             onChange={(val, opt) => {
               onChange((prev) => ({
                 ...prev,

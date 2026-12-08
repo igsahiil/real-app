@@ -7,9 +7,11 @@ import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { LocationHierarchyFields } from '@/components/property/LocationHierarchyFields';
+import { SearchableCombobox } from '@/components/ui/SearchableCombobox';
 import {
   reverseGeocode,
   forwardGeocodeLocation,
+  searchPlaces,
   type PlaceSearchResult,
   type PolygonAreaResult,
 } from '@/lib/geo';
@@ -87,6 +89,11 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
   const reverseGeoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const skipNextReverseGeoRef = useRef(false);
   const skipNextForwardGeoRef = useRef(true);
+  const isEditingCoordsRef = useRef(false);
+  const [latInput, setLatInput] = useState('23.0298');
+  const [lngInput, setLngInput] = useState('72.5293');
+  const [addressSearchText, setAddressSearchText] = useState('');
+  const placeResultsRef = useRef<Map<string, PlaceSearchResult>>(new Map());
 
   const [formData, setFormData] = useState({
     title: '',
@@ -340,15 +347,32 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
       location: {
         ...prev.location,
         coordinates: [place.lng, place.lat],
+        state: place.state || prev.location.state,
+        district: place.district || prev.location.district,
+        taluka: place.taluka || prev.location.taluka,
         city: place.city || prev.location.city,
         locality: place.locality || prev.location.locality,
-        society: place.displayName.split(',')[0]?.trim() || '',
+        village: place.village || place.locality || prev.location.village,
+        society: place.displayName.split(',')[0]?.trim() || prev.location.society,
         pincode: place.pincode || prev.location.pincode,
         address:
           place.displayName.split(',').slice(0, 3).join(',').trim() || prev.location.address,
       },
     }));
   };
+
+  // Sync map/geocoded coordinates into Lat/Lng text inputs
+  const coordLng = formData.location.coordinates[0];
+  const coordLat = formData.location.coordinates[1];
+
+  useEffect(() => {
+    if (isEditingCoordsRef.current) {
+      isEditingCoordsRef.current = false;
+      return;
+    }
+    setLatInput(Number(coordLat).toFixed(6));
+    setLngInput(Number(coordLng).toFixed(6));
+  }, [coordLat, coordLng]);
 
   // Forward-geocode form location fields -> update map coordinates automatically
   const {
@@ -866,6 +890,138 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   className="h-64 w-full sm:h-80"
                 />
               </div>
+
+              {/* Latitude & Longitude Inputs (Two-way synced with Map Pin) */}
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>Latitude</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={latInput}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      // Support pasting "lat, lng" directly into Latitude field
+                      if (raw.includes(',')) {
+                        const [pLat, pLng] = raw.split(',').map((s) => s.trim());
+                        const parsedLat = Number(pLat);
+                        const parsedLng = Number(pLng);
+                        setLatInput(pLat);
+                        if (pLng !== undefined) setLngInput(pLng);
+                        if (
+                          pLat &&
+                          pLng &&
+                          Number.isFinite(parsedLat) &&
+                          Number.isFinite(parsedLng) &&
+                          parsedLat >= -90 &&
+                          parsedLat <= 90 &&
+                          parsedLng >= -180 &&
+                          parsedLng <= 180
+                        ) {
+                          isEditingCoordsRef.current = true;
+                          skipNextForwardGeoRef.current = true;
+                          setFormData((prev) => ({
+                            ...prev,
+                            location: { ...prev.location, coordinates: [parsedLng, parsedLat] },
+                          }));
+                          syncLocationDetailsFromCoords(parsedLat, parsedLng);
+                        }
+                        return;
+                      }
+
+                      setLatInput(raw);
+                      const parsedLat = Number(raw);
+                      const parsedLng = Number(lngInput);
+                      if (
+                        raw.trim() !== '' &&
+                        Number.isFinite(parsedLat) &&
+                        Number.isFinite(parsedLng) &&
+                        parsedLat >= -90 &&
+                        parsedLat <= 90 &&
+                        parsedLng >= -180 &&
+                        parsedLng <= 180
+                      ) {
+                        isEditingCoordsRef.current = true;
+                        skipNextForwardGeoRef.current = true;
+                        setFormData((prev) => ({
+                          ...prev,
+                          location: { ...prev.location, coordinates: [parsedLng, parsedLat] },
+                        }));
+                        syncLocationDetailsFromCoords(parsedLat, parsedLng);
+                      }
+                    }}
+                    placeholder="e.g. 23.029800"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Longitude</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={lngInput}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setLngInput(raw);
+                      const parsedLat = Number(latInput);
+                      const parsedLng = Number(raw);
+                      if (
+                        raw.trim() !== '' &&
+                        Number.isFinite(parsedLat) &&
+                        Number.isFinite(parsedLng) &&
+                        parsedLat >= -90 &&
+                        parsedLat <= 90 &&
+                        parsedLng >= -180 &&
+                        parsedLng <= 180
+                      ) {
+                        isEditingCoordsRef.current = true;
+                        skipNextForwardGeoRef.current = true;
+                        setFormData((prev) => ({
+                          ...prev,
+                          location: { ...prev.location, coordinates: [parsedLng, parsedLat] },
+                        }));
+                        syncLocationDetailsFromCoords(parsedLat, parsedLng);
+                      }
+                    }}
+                    placeholder="e.g. 72.529300"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Search Location to Complete Address (or enter Lat, Lng) */}
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                Search Location to Complete Address
+              </label>
+              <SearchableCombobox
+                value={addressSearchText}
+                options={[]}
+                allowCustom={false}
+                placeholder="Search location on map or enter Lat, Lng (e.g. 23.0298, 72.5293)..."
+                emptyMessage="Type a place name or Lat, Lng coordinates"
+                onAsyncSearch={async (query) => {
+                  const places = await searchPlaces(query);
+                  placeResultsRef.current.clear();
+                  return places.map((p) => {
+                    const key = `${p.displayName} (${p.lat.toFixed(4)}, ${p.lng.toFixed(4)})`;
+                    placeResultsRef.current.set(key, p);
+                    return {
+                      value: key,
+                      label: p.displayName,
+                      subtitle: `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`,
+                    };
+                  });
+                }}
+                onChange={(val) => {
+                  setAddressSearchText(val);
+                  const place = placeResultsRef.current.get(val);
+                  if (place) {
+                    handlePlaceSelect(place);
+                  }
+                }}
+              />
             </div>
 
             {/* Pin-Code-First Cascading Location Fields */}

@@ -151,98 +151,62 @@ export interface PincodeLookupResult {
   taluka: string;
   city: string;
   villages: string[];
+  latitude?: number;
+  longitude?: number;
 }
 
-// India Post Pincode API lookup (https://api.postalpincode.in/pincode/{PINCODE})
-export async function lookupPincode(
+export interface GovVillageItem {
+  name: string;
+  pincode?: string;
+  district?: string;
+  state?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+// Official Government of India (data.gov.in) PIN Code lookup via real-server
+export async function lookupGovPincode(
   pincode: string,
   signal?: AbortSignal
 ): Promise<PincodeLookupResult | null> {
   const cleanPin = pincode.trim();
   if (!/^\d{6}$/.test(cleanPin)) return null;
 
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
   try {
-    const res = await fetch(`https://api.postalpincode.in/pincode/${cleanPin}`, {
-      signal,
-    });
-    if (!res.ok) return null;
-    const payload = await res.json();
-    const first = Array.isArray(payload) ? payload[0] : null;
-    if (!first || first.Status !== 'Success' || !Array.isArray(first.PostOffice) || first.PostOffice.length === 0) {
-      return null;
-    }
-
-    const offices = first.PostOffice as Array<{
-      Name?: string;
-      Block?: string;
-      District?: string;
-      Division?: string;
-      State?: string;
-    }>;
-
-    const primary = offices[0];
-    const state = primary.State?.trim() || '';
-    const district = primary.District?.trim() || '';
-    const rawBlock = primary.Block?.trim();
-    const taluka =
-      rawBlock && rawBlock !== 'NA' ? rawBlock : district;
-    const rawDiv = primary.Division?.trim() || '';
-    const city =
-      rawDiv.replace(/\s+(City|East|West|North|South)\s+Division$/i, '').replace(/\s+Division$/i, '').trim() ||
-      district;
-
-    const villages = Array.from(
-      new Set(
-        offices
-          .map((o) => o.Name?.trim())
-          .filter((name): name is string => Boolean(name))
-      )
+    const res = await fetch(
+      `${baseUrl}/api/v1/locations/gov/pincode?pin=${encodeURIComponent(cleanPin)}`,
+      { signal }
     );
-
-    return { state, district, taluka, city, villages };
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: PincodeLookupResult | null };
+    return json?.data || null;
   } catch {
     return null;
   }
 }
 
-export interface LocationSuggestion {
-  value: string;
-  label: string;
-  subtitle?: string;
+// Official Government of India (data.gov.in) Villages & Areas lookup via real-server
+export async function fetchGovVillages(params: {
   state?: string;
   district?: string;
-  taluka?: string;
-  city?: string;
-  locality?: string;
-  pincode?: string;
-  source?: 'india-post' | 'osm' | 'local';
-}
-
-export async function searchLocationSuggestions(params: {
-  query: string;
-  type: 'district' | 'taluka' | 'city' | 'locality' | 'street';
-  state?: string;
-  district?: string;
-  taluka?: string;
-  city?: string;
+  query?: string;
   signal?: AbortSignal;
-}): Promise<LocationSuggestion[]> {
-  const q = params.query.trim();
-  if (q.length < 2) return [];
+}): Promise<GovVillageItem[]> {
+  if (!params.state && !params.district && (!params.query || params.query.trim().length < 2)) {
+    return [];
+  }
 
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-  const url = new URL(`${baseUrl}/api/v1/locations/search`);
-  url.searchParams.set('q', q);
-  url.searchParams.set('type', params.type);
+  const url = new URL(`${baseUrl}/api/v1/locations/gov/villages`);
   if (params.state) url.searchParams.set('state', params.state);
   if (params.district) url.searchParams.set('district', params.district);
-  if (params.taluka) url.searchParams.set('taluka', params.taluka);
-  if (params.city) url.searchParams.set('city', params.city);
+  if (params.query) url.searchParams.set('q', params.query.trim());
 
   try {
     const res = await fetch(url.toString(), { signal: params.signal });
     if (!res.ok) return [];
-    const json = (await res.json()) as { data?: LocationSuggestion[] };
+    const json = (await res.json()) as { data?: GovVillageItem[] };
     return Array.isArray(json?.data) ? json.data : [];
   } catch {
     return [];
@@ -370,13 +334,53 @@ export interface PlaceSearchResult {
   lat: number;
   lng: number;
   displayName: string;
+  state?: string;
+  district?: string;
+  taluka?: string;
   city?: string;
   locality?: string;
+  village?: string;
   pincode?: string;
 }
 
 export async function searchPlaces(query: string): Promise<PlaceSearchResult[]> {
   if (!query || query.trim().length < 2) return [];
+
+  // Support direct "lat, lng" coordinate input (e.g. "23.0298, 72.5293")
+  const coordMatch = query
+    .trim()
+    .match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (coordMatch) {
+    const lat = parseFloat(coordMatch[1]);
+    const lng = parseFloat(coordMatch[2]);
+    if (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180
+    ) {
+      const geo = await reverseGeocode(lat, lng);
+      return [
+        {
+          lat,
+          lng,
+          displayName:
+            geo.address ||
+            [geo.locality, geo.city, geo.district, geo.state].filter(Boolean).join(', ') ||
+            `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+          state: geo.state,
+          district: geo.district,
+          taluka: geo.taluka,
+          city: geo.city,
+          locality: geo.locality,
+          village: geo.village,
+          pincode: geo.pincode,
+        },
+      ];
+    }
+  }
 
   try {
     const res = await fetch(
@@ -403,8 +407,21 @@ export async function searchPlaces(query: string): Promise<PlaceSearchResult[]> 
 
     return (data as NominatimItem[]).map((item) => {
       const addr = item.address || {};
+      const state = addr.state || '';
+      const district = (addr.state_district || addr.district || '')
+        .replace(/\s+District$/i, '')
+        .trim();
+      const taluka = (addr.county || addr.subdistrict || '')
+        .replace(/\s+(Taluka|Tehsil)$/i, '')
+        .trim();
       const city =
-        addr.city || addr.town || addr.municipality || addr.state_district || '';
+        addr.city || addr.town || addr.municipality || district || '';
+      const village =
+        addr.village ||
+        addr.suburb ||
+        addr.neighbourhood ||
+        addr.quarter ||
+        '';
       const locality =
         addr.suburb ||
         addr.neighbourhood ||
@@ -418,8 +435,12 @@ export async function searchPlaces(query: string): Promise<PlaceSearchResult[]> 
         lat: parseFloat(item.lat),
         lng: parseFloat(item.lon),
         displayName: item.display_name,
+        state,
+        district,
+        taluka,
         city,
         locality,
+        village,
         pincode,
       };
     });
