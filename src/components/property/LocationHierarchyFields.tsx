@@ -317,47 +317,6 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
 
   return (
     <div className="space-y-4">
-      {/* Pin Code (Auto-fills State, District, Taluka, City & Village via data.gov.in) */}
-      <div className="rounded-2xl bg-indigo-50/70 p-4 dark:bg-indigo-500/10">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="sm:w-56">
-            <label className="block text-xs font-semibold text-indigo-950 dark:text-indigo-200">
-              Pin Code *
-            </label>
-            <div className="relative">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={location.pincode}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/[^\d]/g, '').slice(0, 6);
-                  pinEditedByUserRef.current = true;
-                  onChange((prev) => ({ ...prev, pincode: val }));
-                }}
-                placeholder="e.g. 380015"
-                className="mt-1 w-full min-h-[44px] rounded-xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm font-semibold tracking-wider text-slate-900 outline-none focus:border-indigo-500 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-white"
-              />
-              {pinLoading && (
-                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-indigo-500" />
-              )}
-            </div>
-          </div>
-          <div className="flex-1 text-xs text-slate-600 dark:text-slate-300 sm:pb-2.5">
-            {pinMessage && !pinLoading ? (
-              <p className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>{pinMessage}</span>
-              </p>
-            ) : (
-              <p className="text-slate-500 dark:text-slate-400">
-                Enter 6-digit PIN or select State → District → Taluka → City → Village
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Row 1: State, District, Taluka */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {/* State */}
@@ -431,45 +390,77 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
         </div>
       </div>
 
-      {/* Row 2: City / Village / Area */}
-      <div>
-        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-          City / Village / Area *
-        </label>
-        <SearchableCombobox
-          value={location.locality || location.city}
-          options={localityOptions}
-          groupAlphabetically={true}
-          maxOptions={500}
-          onAsyncSearch={searchGovVillagesAsync}
-          placeholder={
-            location.taluka || location.district
-              ? 'Select or search City / Village / Area'
-              : 'Select Taluka first'
-          }
-          emptyMessage={
-            location.taluka || location.district
-              ? 'Type 2+ letters to search Village Directory'
-              : 'Please select a Taluka first'
-          }
-          onChange={(val, opt) => {
-            onChange((prev) => {
-              const isCity = activeDistrictObj?.cities.some(
-                (c) => c.toLowerCase() === val.toLowerCase()
-              );
-              const resolvedCity = isCity
-                ? val
-                : prev.district || cleanTalukaCityName(prev.taluka) || val;
-              return {
-                ...prev,
-                city: resolvedCity,
-                locality: val,
-                village: val,
-                pincode: prev.pincode || opt?.meta?.pincode || '',
-              };
-            });
-          }}
-        />
+      {/* Row 2: City / Village / Area + Pin Code */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+            City / Village / Area *
+          </label>
+          <SearchableCombobox
+            value={location.locality || location.city}
+            options={localityOptions}
+            groupAlphabetically={true}
+            maxOptions={500}
+            onAsyncSearch={searchGovVillagesAsync}
+            placeholder={
+              location.taluka || location.district
+                ? 'Select or search City / Village / Area'
+                : 'Select Taluka first'
+            }
+            emptyMessage={
+              location.taluka || location.district
+                ? 'Type 2+ letters to search Village Directory'
+                : 'Please select a Taluka first'
+            }
+            onChange={(val, opt) => {
+              onChange((prev) => {
+                const isCity = activeDistrictObj?.cities.some(
+                  (c) => c.toLowerCase() === val.toLowerCase()
+                );
+                const resolvedCity = isCity
+                  ? val
+                  : prev.district || cleanTalukaCityName(prev.taluka) || val;
+                return {
+                  ...prev,
+                  city: resolvedCity,
+                  locality: val,
+                  village: val,
+                  pincode: prev.pincode || opt?.meta?.pincode || '',
+                };
+              });
+            }}
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+            Pin Code *
+          </label>
+          <div className="relative">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={location.pincode}
+              onChange={(e) => {
+                const val = e.target.value.replace(/[^\d]/g, '').slice(0, 6);
+                pinEditedByUserRef.current = true;
+                onChange((prev) => ({ ...prev, pincode: val }));
+              }}
+              placeholder="e.g. 380015"
+              className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+            {pinLoading && (
+              <Loader2 className="absolute right-3 top-[calc(50%+2px)] -translate-y-1/2 h-4 w-4 animate-spin text-indigo-500" />
+            )}
+          </div>
+          {pinMessage && !pinLoading && (
+            <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{pinMessage}</span>
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -487,13 +487,41 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
 
   const validateStep = (targetStep: number): string | null => {
     if (targetStep === 1) {
-      if (!formData.title.trim()) return 'Please enter a property title.';
-      if (!formData.propertyType) return 'Please select a property subtype.';
-      if (!formData.price || Number(formData.price) <= 0) return 'Please enter a valid price.';
+      if (formData.title.trim().length < 5) {
+        return 'Please enter a property title (at least 5 characters).';
+      }
+      if (!formData.propertyType || formData.propertyType.trim().length < 2) {
+        return 'Please select a property subtype.';
+      }
+      if (!formData.price || Number(formData.price) <= 0) {
+        return 'Please enter a valid price greater than 0.';
+      }
     }
     if (targetStep === 2) {
-      if (!formData.location.state || !formData.location.city) {
-        return 'Please select or enter State and City (or enter a 6-digit PIN code).';
+      if (!formData.location.pincode || formData.location.pincode.trim().length < 4) {
+        return 'Pin Code is required (at least 4 digits).';
+      }
+      if (!formData.location.state.trim()) {
+        return 'State is required.';
+      }
+      if (!formData.location.district.trim()) {
+        return 'District is required.';
+      }
+      if (!formData.location.taluka.trim()) {
+        return 'Taluka is required.';
+      }
+      const areaVal = (formData.location.locality || formData.location.city || '').trim();
+      if (areaVal.length < 2) {
+        return 'City / Village / Area is required (at least 2 characters).';
+      }
+    }
+    if (targetStep === 3) {
+      if (!formData.details.totalArea || Number(formData.details.totalArea) <= 0) {
+        return 'Total Area is required.';
+      }
+      const validPhotos = formData.images.filter((img) => Boolean(img.url?.trim()));
+      if (validPhotos.length === 0) {
+        return 'Please upload at least 1 property photo before publishing.';
       }
     }
     return null;
@@ -504,6 +532,7 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
       const errMsg = validateStep(step);
       if (errMsg) {
         setError(errMsg);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
     }
@@ -517,12 +546,21 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
     if (step1Err) {
       setError(step1Err);
       setStep(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     const step2Err = validateStep(2);
     if (step2Err) {
       setError(step2Err);
       setStep(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const step3Err = validateStep(3);
+    if (step3Err) {
+      setError(step3Err);
+      setStep(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
@@ -1359,8 +1397,11 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-semibold text-slate-800 dark:text-white">
-                    Photos &amp; Files
+                    Photos &amp; Files *
                   </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    At least 1 photo is required
+                  </p>
                 </div>
                 <button
                   type="button"
