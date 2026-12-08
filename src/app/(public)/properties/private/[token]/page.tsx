@@ -204,12 +204,14 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
           </div>
 
           {/* Description */}
-          <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">About This Exclusive Property</h3>
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              {property.description}
-            </p>
-          </div>
+          {property.description?.trim() && (
+            <div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">About This Exclusive Property</h3>
+              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {property.description}
+              </p>
+            </div>
+          )}
 
           {/* Amenities */}
           {property.amenities && property.amenities.length > 0 && (

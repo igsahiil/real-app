@@ -207,12 +207,14 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
           </div>
 
           {/* Description */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Property Overview</h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 whitespace-pre-line">
-              {property.description}
-            </p>
-          </div>
+          {property.description?.trim() && (
+            <div className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Property Overview</h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 whitespace-pre-line">
+                {property.description}
+              </p>
+            </div>
+          )}
 
           {/* Society Amenities */}
           {property.amenities?.length > 0 && (
