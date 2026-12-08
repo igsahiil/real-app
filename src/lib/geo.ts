@@ -155,6 +155,72 @@ export interface PincodeLookupResult {
   longitude?: number;
 }
 
+export interface DbVillageItem {
+  name: string;
+  type?: string;
+  villageCode?: number;
+}
+
+export async function fetchDbDistricts(state: string, signal?: AbortSignal): Promise<string[]> {
+  if (!state) return [];
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/v1/locations/db/districts?state=${encodeURIComponent(state)}`,
+      { signal }
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as { data?: string[] };
+    return Array.isArray(json?.data) ? json.data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchDbTalukas(
+  state: string,
+  district: string,
+  signal?: AbortSignal
+): Promise<string[]> {
+  if (!state || !district) return [];
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/v1/locations/db/talukas?state=${encodeURIComponent(state)}&district=${encodeURIComponent(district)}`,
+      { signal }
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as { data?: string[] };
+    return Array.isArray(json?.data) ? json.data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchDbVillages(params: {
+  state: string;
+  district: string;
+  taluka?: string;
+  query?: string;
+  signal?: AbortSignal;
+}): Promise<DbVillageItem[]> {
+  if (!params.state || !params.district) return [];
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  const url = new URL(`${baseUrl}/api/v1/locations/db/villages`);
+  url.searchParams.set('state', params.state);
+  url.searchParams.set('district', params.district);
+  if (params.taluka) url.searchParams.set('taluka', params.taluka);
+  if (params.query) url.searchParams.set('q', params.query);
+  try {
+    const res = await fetch(url.toString(), { signal: params.signal });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { data?: DbVillageItem[] };
+    return Array.isArray(json?.data) ? json.data : [];
+  } catch {
+    return [];
+  }
+}
+
 export interface GovVillageItem {
   name: string;
   pincode?: string;

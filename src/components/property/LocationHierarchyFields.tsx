@@ -3,7 +3,15 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import indiaHierarchyData from '@/data/india-admin-hierarchy.json';
 import { INDIA_LOCATIONS } from '@/constants/india-locations';
-import { lookupGovPincode, fetchGovVillages, type GovVillageItem } from '@/lib/geo';
+import {
+  lookupGovPincode,
+  fetchGovVillages,
+  fetchDbDistricts,
+  fetchDbTalukas,
+  fetchDbVillages,
+  type GovVillageItem,
+  type DbVillageItem,
+} from '@/lib/geo';
 import { SearchableCombobox, ComboboxOption } from '@/components/ui/SearchableCombobox';
 import { Loader2, CheckCircle2 } from 'lucide-react';
 
@@ -66,6 +74,9 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
   const pinEditedByUserRef = React.useRef(false);
 
   const [govVillages, setGovVillages] = useState<GovVillageItem[]>([]);
+  const [dbDistricts, setDbDistricts] = useState<string[]>([]);
+  const [dbTalukas, setDbTalukas] = useState<string[]>([]);
+  const [dbVillages, setDbVillages] = useState<DbVillageItem[]>([]);
 
   // Trigger Official Govt (data.gov.in) PIN-code lookup ONLY when user edits the Pin Code input
   useEffect(() => {
@@ -118,28 +129,68 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pincode]);
 
-  // Load official villages/areas from data.gov.in when State + District are selected
+  // Load MongoDB districts when State changes
+  useEffect(() => {
+    if (!location.state) {
+      setDbDistricts([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetchDbDistricts(location.state, controller.signal).then((items) => {
+      if (!controller.signal.aborted) setDbDistricts(items);
+    });
+    return () => controller.abort();
+  }, [location.state]);
+
+  // Load MongoDB talukas when State + District change
   useEffect(() => {
     if (!location.state || !location.district) {
+      setDbTalukas([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetchDbTalukas(location.state, location.district, controller.signal).then((items) => {
+      if (!controller.signal.aborted) setDbTalukas(items);
+    });
+    return () => controller.abort();
+  }, [location.state, location.district]);
+
+  // Load MongoDB villages (by Taluka) + fallback official villages from data.gov.in
+  useEffect(() => {
+    if (!location.state || !location.district) {
+      setDbVillages([]);
       setGovVillages([]);
       return;
     }
 
     const controller = new AbortController();
-    fetchGovVillages({
+    fetchDbVillages({
       state: location.state,
       district: location.district,
+      taluka: location.taluka,
       signal: controller.signal,
     }).then((items) => {
-      if (!controller.signal.aborted) {
-        setGovVillages(items);
+      if (controller.signal.aborted) return;
+      setDbVillages(items);
+      if (items.length === 0) {
+        fetchGovVillages({
+          state: location.state,
+          district: location.district,
+          signal: controller.signal,
+        }).then((govItems) => {
+          if (!controller.signal.aborted) {
+            setGovVillages(govItems);
+          }
+        });
+      } else {
+        setGovVillages([]);
       }
     });
 
     return () => {
       controller.abort();
     };
-  }, [location.state, location.district]);
+  }, [location.state, location.district, location.taluka]);
 
   const jsonStateKey = useMemo(
     () => findCaseInsensitiveKey(HIERARCHY, location.state),
@@ -161,13 +212,15 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
 
   const districtOptions = useMemo<ComboboxOption[]>(() => {
     if (!location.state) return [];
-    const set = new Set<string>(districtsForState.map((d) => d.name));
-    if (jsonStateData) {
+    const set = new Set<string>(
+      dbDistricts.length > 0 ? dbDistricts : districtsForState.map((d) => d.name)
+    );
+    if (dbDistricts.length === 0 && jsonStateData) {
       Object.keys(jsonStateData.districts).forEach((d) => set.add(d));
     }
     if (location.district) set.add(location.district);
     return toOptions(Array.from(set).sort((a, b) => a.localeCompare(b)));
-  }, [location.state, districtsForState, jsonStateData, location.district]);
+  }, [location.state, dbDistricts, districtsForState, jsonStateData, location.district]);
 
   const activeDistrictObj = useMemo(() => {
     return districtsForState.find(
@@ -177,8 +230,10 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
 
   const talukaOptions = useMemo<ComboboxOption[]>(() => {
     if (!location.district) return [];
-    const set = new Set<string>(activeDistrictObj ? activeDistrictObj.talukas : []);
-    if (jsonStateData) {
+    const set = new Set<string>(
+      dbTalukas.length > 0 ? dbTalukas : activeDistrictObj ? activeDistrictObj.talukas : []
+    );
+    if (dbTalukas.length === 0 && jsonStateData) {
       const distKey = findCaseInsensitiveKey(jsonStateData.districts, location.district);
       if (distKey) {
         jsonStateData.districts[distKey].forEach((t) => set.add(t));
@@ -186,7 +241,7 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     }
     if (location.taluka) set.add(location.taluka);
     return toOptions(Array.from(set).sort((a, b) => a.localeCompare(b)));
-  }, [activeDistrictObj, jsonStateData, location.district, location.taluka]);
+  }, [dbTalukas, activeDistrictObj, jsonStateData, location.district, location.taluka]);
 
   const cityOptions = useMemo<ComboboxOption[]>(() => {
     if (!location.district && !location.taluka) return [];
@@ -221,6 +276,7 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     };
 
     pinVillages.forEach((v) => addOpt(v));
+    dbVillages.forEach((v) => addOpt(v.name, v.type));
     if (location.city && activeDistrictObj?.localitiesByCity?.[location.city]) {
       activeDistrictObj.localitiesByCity[location.city].forEach((l) => addOpt(l));
     }
@@ -234,10 +290,26 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     if (location.locality) addOpt(location.locality);
 
     return result;
-  }, [pinVillages, activeDistrictObj, govVillages, location.city, location.taluka, location.locality]);
+  }, [pinVillages, dbVillages, activeDistrictObj, govVillages, location.city, location.taluka, location.locality]);
 
   const searchGovVillagesAsync = useCallback(
     async (query: string, signal: AbortSignal): Promise<ComboboxOption[]> => {
+      if (dbVillages.length > 0) {
+        const dbItems = await fetchDbVillages({
+          state: location.state,
+          district: location.district,
+          taluka: location.taluka,
+          query,
+          signal,
+        });
+        if (dbItems.length > 0) {
+          return dbItems.map((item) => ({
+            value: item.name,
+            label: item.name,
+            subtitle: item.type,
+          }));
+        }
+      }
       const items = await fetchGovVillages({
         state: location.state,
         district: location.district,
@@ -253,7 +325,7 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
         },
       }));
     },
-    [location.state, location.district]
+    [dbVillages.length, location.state, location.district, location.taluka]
   );
 
   return (
