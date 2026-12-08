@@ -51,6 +51,7 @@ import {
 interface PropertyFormWizardProps {
   mode: 'create' | 'edit';
   propertyId?: string;
+  initialStep?: number;
 }
 
 const STEPS = [
@@ -71,9 +72,11 @@ const LISTING_TYPES = [
   { id: 'lease', label: 'Lease' },
 ] as const;
 
-export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps) {
+export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFormWizardProps) {
   const router = useRouter();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(
+    initialStep && initialStep >= 1 && initialStep <= 3 ? initialStep : 1
+  );
   const [fetching, setFetching] = useState(mode === 'edit');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1383,7 +1386,7 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
                   ) : (
                     <UploadCloud className="h-4 w-4 text-indigo-500" />
                   )}
-                  <span>Photos</span>
+                  <span>{mode === 'edit' ? 'Upload New Photos' : 'Photos'}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -1571,35 +1574,38 @@ export function PropertyFormWizard({ mode, propertyId }: PropertyFormWizardProps
           <div />
         )}
 
-        {step < 3 ? (
-          <button
-            type="button"
-            onClick={() => goToStep(step + 1)}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
-          >
-            Continue
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleSubmit}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 disabled:opacity-60"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {mode === 'edit' ? 'Saving...' : 'Publishing...'}
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="h-4 w-4" />
-                {mode === 'edit' ? 'Save Changes' : 'Publish Property'}
-              </>
-            )}
-          </button>
-        )}
+        <div className="flex items-center gap-2.5">
+          {step < 3 && (
+            <button
+              type="button"
+              onClick={() => goToStep(step + 1)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
+            >
+              Continue
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+          {(step === 3 || mode === 'edit') && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleSubmit}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 disabled:opacity-60"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {mode === 'edit' ? 'Updating...' : 'Publishing...'}
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  {mode === 'edit' ? 'Update Property' : 'Publish Property'}
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

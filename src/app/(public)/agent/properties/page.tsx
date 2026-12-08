@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { api } from '@/lib/api';
+import { api, API_BASE_URL } from '@/lib/api';
 import { Property } from '@/types';
 import { formatPrice } from '@/lib/utils';
 import {
@@ -23,11 +23,21 @@ import {
   RefreshCw,
   X,
   Pencil,
+  ImagePlus,
+  Search,
 } from 'lucide-react';
+
+function resolveMediaUrl(url?: string): string {
+  if (!url) return '';
+  if (url.startsWith('/uploads/')) return `${API_BASE_URL}${url}`;
+  return url;
+}
 
 export default function AgentPropertiesPage() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -193,25 +203,38 @@ export default function AgentPropertiesPage() {
         </Link>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="mt-6 flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-        {(['all', 'approved', 'pending', 'rejected'] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setStatusFilter(tab)}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold capitalize transition ${
-              statusFilter === tab
-                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
+      {/* Filter Tabs & Search */}
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+          {(['all', 'approved', 'pending', 'rejected'] as const).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setStatusFilter(tab)}
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold capitalize transition ${
+                statusFilter === tab
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search title or location..."
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+          />
+        </div>
       </div>
 
-      {/* Properties Grid */}
-      <div className="mt-8">
+      {/* Properties Table */}
+      <div className="mt-6">
         {loading ? (
           <div className="flex h-48 items-center justify-center rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <span className="text-sm text-slate-500">Loading your listings...</span>
@@ -233,168 +256,204 @@ export default function AgentPropertiesPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {properties.map((property) => (
-              <div
-                key={property._id}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="relative h-48 w-full bg-slate-100 dark:bg-slate-800">
-                  {property.images?.[0]?.url ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={property.images[0].url}
-                      alt={property.title}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-slate-400">
-                      <Building className="h-8 w-8" />
-                    </div>
-                  )}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-3.5">Property</th>
+                    <th className="px-4 py-3.5">Price</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-4 py-3.5">Visibility</th>
+                    <th className="px-4 py-3.5">Views</th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {properties
+                    .filter((p) => {
+                      if (!search.trim()) return true;
+                      const q = search.toLowerCase();
+                      return (
+                        p.title.toLowerCase().includes(q) ||
+                        p.location?.city?.toLowerCase().includes(q) ||
+                        p.location?.locality?.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((property) => {
+                      const coverUrl = resolveMediaUrl(
+                        property.images?.find((i) => i.isCover)?.url || property.images?.[0]?.url
+                      );
+                      const showImage = Boolean(coverUrl && !brokenImages[property._id]);
+                      const viewHref =
+                        property.visibility === 'private' && property.shareToken
+                          ? `/properties/private/${property.shareToken}`
+                          : `/properties/${property.slug}`;
 
-                  {/* Top Badges */}
-                  <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase backdrop-blur-md ${
-                        property.status === 'approved'
-                          ? 'bg-emerald-500/90 text-white'
-                          : property.status === 'rejected'
-                          ? 'bg-rose-500/90 text-white'
-                          : 'bg-amber-500/90 text-white'
-                      }`}
-                    >
-                      {property.status === 'approved' && <CheckCircle className="h-3 w-3" />}
-                      {property.status === 'rejected' && <XCircle className="h-3 w-3" />}
-                      {property.status === 'pending' && <Clock className="h-3 w-3" />}
-                      {property.status}
-                    </span>
-
-                    {/* Visibility Badge */}
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide backdrop-blur-md ${
-                        property.visibility === 'private'
-                          ? 'bg-purple-600/90 text-white'
-                          : 'bg-slate-900/80 text-white'
-                      }`}
-                    >
-                      {property.visibility === 'private' ? (
-                        <>
-                          <Lock className="h-2.5 w-2.5" /> Private
-                        </>
-                      ) : (
-                        <>
-                          <Globe className="h-2.5 w-2.5" /> Public
-                        </>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="absolute top-3 right-3">
-                    <span className="rounded-full bg-slate-950/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
-                      For {property.listingType}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xl font-bold text-slate-900 dark:text-white">
-                      {formatPrice(property.price)}
-                      {property.listingType === 'rent' && (
-                        <span className="text-xs font-normal text-slate-400"> / mo</span>
-                      )}
-                    </div>
-
-                    {/* Share Link Trigger Button */}
-                    <button
-                      onClick={() => setShareModalProperty(property)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
-                      title="Generate and copy client share link"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                      <span>Share Link</span>
-                    </button>
-                  </div>
-
-                  <h3 className="mt-2 text-base font-semibold text-slate-800 line-clamp-1 dark:text-slate-100">
-                    {property.title}
-                  </h3>
-
-                  <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-                    <span className="line-clamp-1">
-                      {property.location.locality}, {property.location.city}
-                    </span>
-                  </div>
-
-                  {property.rejectionReason && (
-                    <div className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                      <strong>Moderation Feedback:</strong> {property.rejectionReason}
-                    </div>
-                  )}
-
-                  {/* Actions Bar */}
-                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-400 dark:border-slate-800">
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>{property.views} views</span>
-                      </div>
-
-                      {/* Quick Visibility Toggle */}
-                      <button
-                        onClick={() => handleToggleVisibility(property)}
-                        className="text-xs text-slate-500 underline decoration-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400"
-                        title="Click to toggle between Public and Private"
-                      >
-                        Make {property.visibility === 'private' ? 'Public' : 'Private'}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <Link
-                        href={`/agent/properties/${property._id}/edit`}
-                        className="flex items-center gap-1 text-slate-600 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
-                      </Link>
-
-                      {/* View Link */}
-                      {property.visibility === 'private' && property.shareToken ? (
-                        <Link
-                          href={`/properties/private/${property.shareToken}`}
-                          target="_blank"
-                          className="flex items-center gap-1 text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                      return (
+                        <tr
+                          key={property._id}
+                          className="transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          View
-                        </Link>
-                      ) : (
-                        <Link
-                          href={`/properties/${property.slug}`}
-                          target="_blank"
-                          className="flex items-center gap-1 text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          View
-                        </Link>
-                      )}
+                          {/* Thumbnail + Title + Location */}
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-3.5">
+                              <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                                {showImage ? (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={coverUrl}
+                                    alt={property.title}
+                                    onError={() =>
+                                      setBrokenImages((prev) => ({ ...prev, [property._id]: true }))
+                                    }
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center text-slate-400">
+                                    <Building className="h-5 w-5" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="min-w-0 max-w-[260px]">
+                                <div className="flex items-center gap-2">
+                                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                    {property.title}
+                                  </p>
+                                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    {property.listingType}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                  <MapPin className="h-3 w-3 shrink-0 text-indigo-500" />
+                                  <span className="truncate">
+                                    {[property.location?.locality, property.location?.city]
+                                      .filter(Boolean)
+                                      .join(', ')}
+                                  </span>
+                                </p>
+                                {property.rejectionReason && (
+                                  <p className="mt-1 truncate text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                    Feedback: {property.rejectionReason}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </td>
 
-                      <button
-                        onClick={() => handleDelete(property._id)}
-                        disabled={deleteLoading === property._id}
-                        className="flex items-center gap-1 text-rose-500 transition hover:text-rose-700 disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
+                          {/* Price */}
+                          <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                            {formatPrice(property.price)}
+                            {property.listingType === 'rent' && (
+                              <span className="text-[11px] font-normal text-slate-400"> / mo</span>
+                            )}
+                          </td>
+
+                          {/* Status */}
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${
+                                property.status === 'approved'
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                                  : property.status === 'rejected'
+                                  ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400'
+                                  : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+                              }`}
+                            >
+                              {property.status === 'approved' && <CheckCircle className="h-3 w-3" />}
+                              {property.status === 'rejected' && <XCircle className="h-3 w-3" />}
+                              {property.status === 'pending' && <Clock className="h-3 w-3" />}
+                              {property.status}
+                            </span>
+                          </td>
+
+                          {/* Visibility + Share Link */}
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleVisibility(property)}
+                                title="Click to toggle Public / Private"
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                                  property.visibility === 'private'
+                                    ? 'bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-500/15 dark:text-purple-300'
+                                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                                }`}
+                              >
+                                {property.visibility === 'private' ? (
+                                  <>
+                                    <Lock className="h-3 w-3" /> Private
+                                  </>
+                                ) : (
+                                  <>
+                                    <Globe className="h-3 w-3" /> Public
+                                  </>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setShareModalProperty(property)}
+                                title="Generate and copy share link"
+                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300"
+                              >
+                                <Share2 className="h-3 w-3" />
+                                Share
+                              </button>
+                            </div>
+                          </td>
+
+                          {/* Views */}
+                          <td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-slate-500 dark:text-slate-400">
+                            <span className="inline-flex items-center gap-1">
+                              <Eye className="h-3.5 w-3.5" />
+                              {property.views}
+                            </span>
+                          </td>
+
+                          {/* Actions */}
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Link
+                                href={`/agent/properties/${property._id}/edit`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </Link>
+                              <Link
+                                href={`/agent/properties/${property._id}/edit?step=3`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                              >
+                                <ImagePlus className="h-3 w-3" />
+                                Photos
+                              </Link>
+                              <Link
+                                href={viewHref}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-400"
+                                title="Open listing"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                View
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(property._id)}
+                                disabled={deleteLoading === property._id}
+                                className="inline-flex items-center justify-center rounded-lg p-1.5 text-rose-500 transition hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-500/10"
+                                title="Delete property"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
