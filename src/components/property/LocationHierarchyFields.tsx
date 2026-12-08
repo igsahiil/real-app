@@ -243,22 +243,6 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     return toOptions(Array.from(set).sort((a, b) => a.localeCompare(b)));
   }, [dbTalukas, activeDistrictObj, jsonStateData, location.district, location.taluka]);
 
-  const cityOptions = useMemo<ComboboxOption[]>(() => {
-    if (!location.district && !location.taluka) return [];
-    const set = new Set<string>();
-    if (location.taluka) {
-      const talukaCity = cleanTalukaCityName(location.taluka);
-      if (talukaCity) set.add(talukaCity);
-    }
-    if (activeDistrictObj) {
-      activeDistrictObj.cities.forEach((c) => set.add(c));
-    } else if (location.district) {
-      set.add(location.district);
-    }
-    if (location.city) set.add(location.city);
-    return toOptions(Array.from(set));
-  }, [activeDistrictObj, location.district, location.taluka, location.city]);
-
   const localityOptions = useMemo<ComboboxOption[]>(() => {
     const result: ComboboxOption[] = [];
     const seen = new Set<string>();
@@ -277,8 +261,11 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
 
     pinVillages.forEach((v) => addOpt(v));
     dbVillages.forEach((v) => addOpt(v.name, v.type));
-    if (location.city && activeDistrictObj?.localitiesByCity?.[location.city]) {
-      activeDistrictObj.localitiesByCity[location.city].forEach((l) => addOpt(l));
+    if (activeDistrictObj) {
+      activeDistrictObj.cities.forEach((c) => {
+        addOpt(c, 'City');
+        activeDistrictObj.localitiesByCity?.[c]?.forEach((l) => addOpt(l, c));
+      });
     }
     govVillages.forEach((g) =>
       addOpt(g.name, g.pincode ? `PIN: ${g.pincode}` : undefined, g.pincode)
@@ -290,7 +277,7 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
     if (location.locality) addOpt(location.locality);
 
     return result;
-  }, [pinVillages, dbVillages, activeDistrictObj, govVillages, location.city, location.taluka, location.locality]);
+  }, [pinVillages, dbVillages, activeDistrictObj, govVillages, location.taluka, location.locality]);
 
   const searchGovVillagesAsync = useCallback(
     async (query: string, signal: AbortSignal): Promise<ComboboxOption[]> => {
@@ -444,58 +431,45 @@ export function LocationHierarchyFields({ location, onChange }: LocationHierarch
         </div>
       </div>
 
-      {/* Row 2: City, Village / Area / Locality */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* City */}
-        <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-            City *
-          </label>
-          <SearchableCombobox
-            value={location.city}
-            options={cityOptions}
-            placeholder={
-              location.taluka || location.district ? 'Select or search City' : 'Select Taluka first'
-            }
-            emptyMessage={
-              location.taluka || location.district
-                ? 'Type to enter custom City'
-                : 'Please select a Taluka first'
-            }
-            onChange={(val) => {
-              onChange((prev) => ({
+      {/* Row 2: City / Village / Area */}
+      <div>
+        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+          City / Village / Area *
+        </label>
+        <SearchableCombobox
+          value={location.locality || location.city}
+          options={localityOptions}
+          groupAlphabetically={true}
+          maxOptions={500}
+          onAsyncSearch={searchGovVillagesAsync}
+          placeholder={
+            location.taluka || location.district
+              ? 'Select or search City / Village / Area'
+              : 'Select Taluka first'
+          }
+          emptyMessage={
+            location.taluka || location.district
+              ? 'Type 2+ letters to search Village Directory'
+              : 'Please select a Taluka first'
+          }
+          onChange={(val, opt) => {
+            onChange((prev) => {
+              const isCity = activeDistrictObj?.cities.some(
+                (c) => c.toLowerCase() === val.toLowerCase()
+              );
+              const resolvedCity = isCity
+                ? val
+                : prev.district || cleanTalukaCityName(prev.taluka) || val;
+              return {
                 ...prev,
-                city: val,
-                locality: '',
-                village: '',
-              }));
-            }}
-          />
-        </div>
-
-        {/* Village / Area / Locality */}
-        <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Village / Area / Locality *
-          </label>
-          <SearchableCombobox
-            value={location.locality}
-            options={localityOptions}
-            groupAlphabetically={true}
-            maxOptions={500}
-            onAsyncSearch={searchGovVillagesAsync}
-            placeholder="Select or search Village / Area"
-            emptyMessage="Type 2+ letters to search Govt Village Directory"
-            onChange={(val, opt) => {
-              onChange((prev) => ({
-                ...prev,
+                city: resolvedCity,
                 locality: val,
                 village: val,
                 pincode: prev.pincode || opt?.meta?.pincode || '',
-              }));
-            }}
-          />
-        </div>
+              };
+            });
+          }}
+        />
       </div>
     </div>
   );
