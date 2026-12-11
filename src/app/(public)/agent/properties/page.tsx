@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { api, API_BASE_URL } from '@/lib/api';
 import { Property } from '@/types';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import {
   PlusCircle,
   Building,
@@ -343,9 +343,16 @@ export default function AgentPropertiesPage() {
 
                           {/* Price */}
                           <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-slate-900 dark:text-white">
-                            {formatPrice(property.price)}
-                            {property.listingType === 'rent' && (
-                              <span className="text-[11px] font-normal text-slate-400"> / mo</span>
+                            <div>
+                              {formatPrice(property.price)}
+                              {property.listingType === 'rent' && (
+                                <span className="text-[11px] font-normal text-slate-400"> / mo</span>
+                              )}
+                            </div>
+                            {formatRatePerUnit(property.details) && (
+                              <div className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                                {formatRatePerUnit(property.details)}
+                              </div>
                             )}
                           </td>
 

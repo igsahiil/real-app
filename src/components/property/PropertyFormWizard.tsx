@@ -4,13 +4,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { LocationHierarchyFields } from '@/components/property/LocationHierarchyFields';
 import { SearchableCombobox } from '@/components/ui/SearchableCombobox';
 import {
   reverseGeocode,
-  forwardGeocodeLocation,
   searchPlaces,
   type PlaceSearchResult,
   type PolygonAreaResult,
@@ -91,7 +90,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
   const [showGovtRecords, setShowGovtRecords] = useState(false);
   const reverseGeoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const skipNextReverseGeoRef = useRef(false);
-  const skipNextForwardGeoRef = useRef(true);
   const isEditingCoordsRef = useRef(false);
   const [latInput, setLatInput] = useState('23.0298');
   const [lngInput, setLngInput] = useState('72.5293');
@@ -128,6 +126,9 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
       carpetArea: 0,
       totalArea: 0,
       areaUnit: 'Square Feet',
+      priceMode: 'total' as 'total' | 'per_unit',
+      ratePerUnit: 0,
+      rateUnit: 'Square Feet',
       plotArea: undefined as number | undefined,
       furnishing: 'unfurnished',
       propertyCondition: 'Ready to Move',
@@ -204,6 +205,11 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
               p.details?.totalArea ?? p.details?.carpetArea ?? p.features?.carpetArea ?? 1500
             ),
             areaUnit: String(p.details?.areaUnit ?? p.features?.areaUnit ?? 'Square Feet'),
+            priceMode: (p.details?.priceMode === 'per_unit' ? 'per_unit' : 'total') as
+              | 'total'
+              | 'per_unit',
+            ratePerUnit: Number(p.details?.ratePerUnit ?? 0),
+            rateUnit: String(p.details?.rateUnit ?? p.details?.areaUnit ?? 'Square Feet'),
             plotArea: p.details?.plotArea ?? p.features?.plotArea,
             furnishing: String(p.details?.furnishing ?? p.features?.furnishing ?? 'semi'),
             propertyCondition: String(p.details?.propertyCondition ?? 'Ready to Move'),
@@ -319,7 +325,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
       try {
         const geo = await reverseGeocode(lat, lng);
         if (geo.city || geo.locality || geo.pincode || geo.address || geo.state || geo.district) {
-          skipNextForwardGeoRef.current = true;
           setFormData((prev) => ({
             ...prev,
             location: {
@@ -344,7 +349,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
 
   const handlePlaceSelect = (place: PlaceSearchResult) => {
     skipNextReverseGeoRef.current = true;
-    skipNextForwardGeoRef.current = true;
     setFormData((prev) => ({
       ...prev,
       location: {
@@ -376,58 +380,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
     setLatInput(Number(coordLat).toFixed(6));
     setLngInput(Number(coordLng).toFixed(6));
   }, [coordLat, coordLng]);
-
-  // Forward-geocode form location fields -> update map coordinates automatically
-  const {
-    state: locState,
-    district: locDistrict,
-    taluka: locTaluka,
-    city: locCity,
-    locality: locLocality,
-    pincode: locPincode,
-    address: locAddress,
-  } = formData.location;
-
-  useEffect(() => {
-    if (skipNextForwardGeoRef.current) {
-      skipNextForwardGeoRef.current = false;
-      return;
-    }
-
-    if (!locState && !locDistrict && !locCity && !locLocality && !locPincode) {
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      const coords = await forwardGeocodeLocation(
-        {
-          state: locState,
-          district: locDistrict,
-          taluka: locTaluka,
-          city: locCity,
-          locality: locLocality,
-          pincode: locPincode,
-          address: locAddress,
-        },
-        controller.signal
-      );
-      if (controller.signal.aborted || !coords) return;
-
-      setFormData((prev) => ({
-        ...prev,
-        location: {
-          ...prev.location,
-          coordinates: [coords.lng, coords.lat],
-        },
-      }));
-    }, 600);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [locState, locDistrict, locTaluka, locCity, locLocality, locPincode, locAddress]);
 
   const handleMediaUpload = async (
     fileList: FileList | null,
@@ -492,6 +444,14 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
       }
       if (!formData.propertyType || formData.propertyType.trim().length < 2) {
         return 'Please select a property subtype.';
+      }
+      if (formData.details.priceMode === 'per_unit') {
+        if (!formData.details.ratePerUnit || Number(formData.details.ratePerUnit) <= 0) {
+          return 'Please enter a valid rate per unit greater than 0.';
+        }
+        if (!formData.details.totalArea || Number(formData.details.totalArea) <= 0) {
+          return 'Please enter the area to calculate total price.';
+        }
       }
       if (!formData.price || Number(formData.price) <= 0) {
         return 'Please enter a valid price greater than 0.';
@@ -801,22 +761,137 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
               </div>
 
               <div>
-                <label className={labelClass}>Price (₹) *</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={formData.price || ''}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, price: Number(e.target.value) }))
-                  }
-                  placeholder="e.g. 9500000"
-                  className={`${inputClass} tabular-nums font-semibold`}
-                />
-                {formData.price > 0 && (
-                  <p className="mt-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
-                    {formatPrice(formData.price)}
-                    {formData.listingType === 'rent' ? ' / month' : ''}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <label className={labelClass}>
+                    {formData.details.priceMode === 'per_unit' ? 'Rate per Unit (₹) *' : 'Price (₹) *'}
+                  </label>
+                  <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold dark:bg-slate-800">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          details: { ...prev.details, priceMode: 'total' },
+                        }))
+                      }
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        formData.details.priceMode !== 'per_unit'
+                          ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-700 dark:text-indigo-300'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      Total
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => {
+                          const rate = prev.details.ratePerUnit || 0;
+                          const area = prev.details.totalArea || 0;
+                          return {
+                            ...prev,
+                            price: rate > 0 && area > 0 ? Math.round(rate * area) : prev.price,
+                            details: {
+                              ...prev.details,
+                              priceMode: 'per_unit',
+                              rateUnit: prev.details.rateUnit || prev.details.areaUnit || 'Square Feet',
+                            },
+                          };
+                        })
+                      }
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        formData.details.priceMode === 'per_unit'
+                          ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-700 dark:text-indigo-300'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      Per Unit
+                    </button>
+                  </div>
+                </div>
+
+                {formData.details.priceMode === 'per_unit' ? (
+                  <div className="mt-1.5 space-y-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={formData.details.ratePerUnit || ''}
+                        onChange={(e) => {
+                          const rate = Number(e.target.value);
+                          setFormData((prev) => {
+                            const area = prev.details.totalArea || 0;
+                            return {
+                              ...prev,
+                              price: rate > 0 && area > 0 ? Math.round(rate * area) : 0,
+                              details: { ...prev.details, ratePerUnit: rate },
+                            };
+                          });
+                        }}
+                        placeholder="Rate (₹)"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold tabular-nums text-slate-900 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={formData.details.totalArea || ''}
+                        onChange={(e) => {
+                          const area = Number(e.target.value);
+                          setFormData((prev) => {
+                            const rate = prev.details.ratePerUnit || 0;
+                            return {
+                              ...prev,
+                              price: rate > 0 && area > 0 ? Math.round(rate * area) : 0,
+                              details: { ...prev.details, totalArea: area },
+                            };
+                          });
+                        }}
+                        placeholder="Area"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm tabular-nums text-slate-900 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-white"
+                      />
+                      <select
+                        value={formData.details.rateUnit}
+                        onChange={(e) => {
+                          const unit = e.target.value;
+                          setFormData((prev) => ({
+                            ...prev,
+                            details: { ...prev.details, rateUnit: unit, areaUnit: unit },
+                          }));
+                        }}
+                        className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-xs font-medium text-slate-900 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-white"
+                      >
+                        {AREA_UNITS.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {formData.price > 0 && (
+                      <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                        Total: {formatPrice(formData.price)} ({formatRatePerUnit(formData.details)})
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formData.price || ''}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, price: Number(e.target.value) }))
+                      }
+                      placeholder="e.g. 9500000"
+                      className={`${inputClass} tabular-nums font-semibold`}
+                    />
+                    {formData.price > 0 && (
+                      <p className="mt-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                        {formatPrice(formData.price)}
+                        {formData.listingType === 'rent' ? ' / month' : ''}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -960,7 +1035,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                           parsedLng <= 180
                         ) {
                           isEditingCoordsRef.current = true;
-                          skipNextForwardGeoRef.current = true;
                           setFormData((prev) => ({
                             ...prev,
                             location: { ...prev.location, coordinates: [parsedLng, parsedLat] },
@@ -983,7 +1057,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                         parsedLng <= 180
                       ) {
                         isEditingCoordsRef.current = true;
-                        skipNextForwardGeoRef.current = true;
                         setFormData((prev) => ({
                           ...prev,
                           location: { ...prev.location, coordinates: [parsedLng, parsedLat] },
@@ -1016,7 +1089,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                         parsedLng <= 180
                       ) {
                         isEditingCoordsRef.current = true;
-                        skipNextForwardGeoRef.current = true;
                         setFormData((prev) => ({
                           ...prev,
                           location: { ...prev.location, coordinates: [parsedLng, parsedLat] },

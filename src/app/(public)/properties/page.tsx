@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Property } from '@/types';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import { CatalogMapView } from '@/components/map/CatalogMapView';
 import {
   Search,
@@ -514,10 +514,17 @@ function PropertiesContent() {
                   </div>
 
                   <div className="p-5">
-                    <div className="text-xl font-extrabold text-slate-900 dark:text-white">
-                      {formatPrice(prop.price)}
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-xl font-extrabold text-slate-900 dark:text-white">
+                        {formatPrice(prop.price)}
+                      </span>
                       {prop.listingType === 'rent' && (
                         <span className="text-xs font-normal text-slate-400"> / mo</span>
+                      )}
+                      {formatRatePerUnit(prop.details) && (
+                        <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                          · {formatRatePerUnit(prop.details)}
+                        </span>
                       )}
                     </div>
 

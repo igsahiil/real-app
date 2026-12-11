@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MapPin, Bed, Bath, Maximize, ShieldCheck, Check, Building, Lock, AlertTriangle, ArrowLeft, Video, FileText, ExternalLink } from 'lucide-react';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import { Property, AgentProfile } from '@/types';
 import { InquiryForm } from '@/components/inquiry/InquiryForm';
 import { PropertyDetailMap } from '@/components/map/PropertyDetailMap';
@@ -136,6 +136,11 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
             {formatPrice(property.price)}
             {property.listingType === 'rent' && <span className="text-sm font-normal text-slate-400"> / month</span>}
           </div>
+          {formatRatePerUnit(property.details) && (
+            <div className="mt-0.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+              {formatRatePerUnit(property.details)}
+            </div>
+          )}
           {property.priceNegotiable && (
             <div className="mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
               Price Negotiable
