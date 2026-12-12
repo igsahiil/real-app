@@ -35,6 +35,9 @@ export function AdminHeader({
     } else if (pathname.includes('/agents')) {
       parts.push({ label: 'Approvals', href: '/admin/agents' });
       parts.push({ label: 'Agents', href: '/admin/agents' });
+    } else if (pathname.includes('/inquiries')) {
+      parts.push({ label: 'Manage', href: '/admin/inquiries' });
+      parts.push({ label: 'Leads & Inquiries', href: '/admin/inquiries' });
     } else if (pathname.includes('/users')) {
       parts.push({ label: 'Manage', href: '/admin/users' });
       parts.push({ label: 'Users', href: '/admin/users' });

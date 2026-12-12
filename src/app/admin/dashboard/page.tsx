@@ -274,6 +274,26 @@ export default function AdminDashboardPage() {
               </Link>
 
               <Link
+                href="/admin/inquiries"
+                className="group flex items-center justify-between rounded-xl border border-slate-200/80 p-3.5 transition hover:border-emerald-300 hover:bg-emerald-50/40 dark:border-slate-700/60 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/5"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                    <MessageSquare className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      View All Agent Leads
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {stats?.metrics.totalInquiries ?? 0} total inquiries across all agents
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+              </Link>
+
+              <Link
                 href="/admin/users"
                 className="group flex items-center justify-between rounded-xl border border-slate-200/80 p-3.5 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/60 dark:hover:bg-slate-800/40"
               >

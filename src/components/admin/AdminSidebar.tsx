@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Users,
   Database,
+  MessageSquare,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -118,6 +119,12 @@ export function AdminSidebar({
     {
       label: 'Manage',
       items: [
+        {
+          name: 'Leads & Inquiries',
+          href: '/admin/inquiries',
+          icon: MessageSquare,
+          badge: null,
+        },
         {
           name: 'Users',
           href: '/admin/users',
