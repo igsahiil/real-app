@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Property } from '@/types';
 import { CatalogMapView } from '@/components/map/CatalogMapView';
+import { fetchDbDistricts } from '@/lib/geo';
 import {
   Search,
   MapPin,
@@ -27,7 +28,8 @@ export function HeroMapSection() {
   // Active filter state
   const [listingType, setListingType] = useState<string>('sale');
   const [category, setCategory] = useState<string>('');
-  const [city, setCity] = useState<string>('Ahmedabad');
+  const [city, setCity] = useState<string>('');
+  const [dbCities, setDbCities] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [showFiltersModal, setShowFiltersModal] = useState(false);
@@ -35,12 +37,26 @@ export function HeroMapSection() {
   const [priceRange, setPriceRange] = useState<string>('');
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
 
-  const cityOptions = [
-    { name: 'Ahmedabad', label: 'Ahmedabad' },
-    { name: 'Gandhinagar', label: 'Gandhinagar' },
-    { name: 'Surat', label: 'Surat' },
-    { name: 'Vadodara', label: 'Vadodara' },
-  ];
+  useEffect(() => {
+    let active = true;
+    fetchDbDistricts('Gujarat').then((list) => {
+      if (active && list.length > 0) setDbCities(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const cityOptions = React.useMemo(() => {
+    const base = ['Ahmedabad', 'Gandhinagar', 'Surat', 'Vadodara'];
+    const merged = Array.from(new Set([...base, ...dbCities])).sort((a, b) =>
+      a.localeCompare(b)
+    );
+    return [
+      { name: '', label: 'All Locations' },
+      ...merged.map((name) => ({ name, label: name })),
+    ];
+  }, [dbCities]);
 
   const getPriceBounds = useCallback((range: string) => {
     switch (range) {
@@ -106,14 +122,14 @@ export function HeroMapSection() {
   const handleResetFilters = () => {
     setListingType('sale');
     setCategory('');
-    setCity('Ahmedabad');
+    setCity('');
     setSearchQuery('');
     setBedrooms('');
     setPriceRange('');
   };
 
   const hasActiveFilters = Boolean(
-    category || bedrooms || priceRange || searchQuery || city !== 'Ahmedabad'
+    category || bedrooms || priceRange || searchQuery || city
   );
 
   const getCatalogLink = () => {
@@ -184,13 +200,15 @@ export function HeroMapSection() {
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[50px] lg:leading-[1.12]">
                 Find. Buy. Rent. Invest.
                 <br />
-                <span className="text-white">Property in {city}</span>
+                <span className="text-white">
+                  {city ? `Property in ${city}` : 'Properties Across India'}
+                </span>
               </h1>
 
               {/* Subtitle */}
               <p className="mt-3.5 max-w-lg text-sm leading-relaxed text-slate-300 sm:text-[15px]">
-                Discover verified residential, commercial and land properties in {city} with an
-                easy, map-based experience.
+                Discover verified residential, commercial and land properties{' '}
+                {city ? `in ${city}` : 'across all locations'} with an easy, map-based experience.
               </p>
 
               {/* 4 Feature Icon Cards */}

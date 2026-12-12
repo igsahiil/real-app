@@ -9,6 +9,12 @@ interface AuthContextType {
   agentProfile: AgentProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<{ user: User; agentProfile?: AgentProfile | null }>;
+  sendWhatsAppOtp: (phone: string) => Promise<{ exists: boolean; phone: string; devOtp?: string }>;
+  verifyWhatsAppOtp: (params: {
+    phone: string;
+    otp: string;
+    name?: string;
+  }) => Promise<{ user: User; agentProfile?: AgentProfile | null }>;
   registerUser: (data: { name: string; email: string; password: string; phone?: string }) => Promise<{ user: User }>;
   registerAgent: (data: {
     name: string;
@@ -53,6 +59,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const res = await api.post('/api/v1/auth/login', { email, password });
+    if (res.data?.data) {
+      if (res.data.data.token && typeof window !== 'undefined') {
+        localStorage.setItem('auth_token', res.data.data.token);
+      }
+      setUser(res.data.data.user);
+      setAgentProfile(res.data.data.agentProfile || null);
+    }
+    return res.data.data;
+  };
+
+  const sendWhatsAppOtp = async (phone: string) => {
+    const res = await api.post('/api/v1/auth/whatsapp/send-otp', { phone });
+    return res.data.data;
+  };
+
+  const verifyWhatsAppOtp = async (params: { phone: string; otp: string; name?: string }) => {
+    const res = await api.post('/api/v1/auth/whatsapp/verify-otp', params);
     if (res.data?.data) {
       if (res.data.data.token && typeof window !== 'undefined') {
         localStorage.setItem('auth_token', res.data.data.token);
@@ -115,6 +138,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         agentProfile,
         loading,
         login,
+        sendWhatsAppOtp,
+        verifyWhatsAppOtp,
         registerUser,
         registerAgent,
         logout,
