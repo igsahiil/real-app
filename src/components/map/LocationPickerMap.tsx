@@ -628,7 +628,7 @@ export function LocationPickerMap({
       )}
 
       {/* LIVE AREA HUD CARD (When boundary has >= 3 vertices) */}
-      {areaInfo && areaInfo.sqYards > 0 && (
+      {areaInfo && areaInfo.sqFt > 0 && (
         <div className="absolute bottom-3 left-3 z-[1000] max-w-xs rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-slate-700/80 dark:bg-[#1C2536]/95">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-700/60">
             <div className="flex items-center gap-1.5">
@@ -644,21 +644,9 @@ export function LocationPickerMap({
 
           <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-xl bg-slate-50 p-2 dark:bg-[#0E1626]/60">
-              <span className="block text-[10px] text-slate-400">Square Yards (Gaj)</span>
-              <span className="text-sm font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
-                {areaInfo.sqYards.toLocaleString()}
-              </span>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-2 dark:bg-[#0E1626]/60">
               <span className="block text-[10px] text-slate-400">Square Feet</span>
-              <span className="text-sm font-bold tabular-nums text-slate-800 dark:text-white">
+              <span className="text-sm font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
                 {areaInfo.sqFt.toLocaleString()}
-              </span>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-2 dark:bg-[#0E1626]/60">
-              <span className="block text-[10px] text-slate-400">Acres / Bigha</span>
-              <span className="text-xs font-bold tabular-nums text-slate-700 dark:text-slate-300">
-                {areaInfo.acres} Ac / {areaInfo.bigha} Bg
               </span>
             </div>
             <div className="rounded-xl bg-slate-50 p-2 dark:bg-[#0E1626]/60">
@@ -676,7 +664,7 @@ export function LocationPickerMap({
               className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"
             >
               <Check className="h-3 w-3" />
-              <span>Use {areaInfo.sqYards.toLocaleString()} Sq Yards in Details</span>
+              <span>Use {areaInfo.sqFt.toLocaleString()} Sq Ft in Details</span>
             </button>
           )}
         </div>

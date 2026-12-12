@@ -297,14 +297,13 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
       ...prev,
       details: {
         ...prev.details,
-        plotArea: area.sqYards,
+        areaUnit: 'Square Feet',
+        plotArea: area.sqFt,
         carpetArea: area.sqFt,
         totalArea: area.sqFt,
       },
     }));
-    setAreaNotice(
-      `Applied ${area.sqYards.toLocaleString()} Sq Yards (${area.sqFt.toLocaleString()} sq ft)`
-    );
+    setAreaNotice(`Applied ${area.sqFt.toLocaleString()} sq ft`);
     setTimeout(() => setAreaNotice(null), 4000);
   };
 
@@ -1279,7 +1278,7 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
             {formData.category === 'plot_land' ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className={labelClass}>Plot Area (Sq Yards)</label>
+                  <label className={labelClass}>Plot Area (Sq Ft)</label>
                   <input
                     type="number"
                     min={0}

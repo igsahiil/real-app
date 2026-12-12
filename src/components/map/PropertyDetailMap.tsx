@@ -255,7 +255,7 @@ export function PropertyDetailMap({
       </div>
 
       {/* Demarcated Plot Boundary & Geometry HUD */}
-      {boundaryArea && boundaryArea.sqYards > 0 && (
+      {boundaryArea && boundaryArea.sqFt > 0 && (
         <div className="border-t border-slate-100 bg-slate-50/80 p-5 dark:border-slate-800 dark:bg-[#0E1626]/40">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2.5">
@@ -274,13 +274,7 @@ export function PropertyDetailMap({
 
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-xl border border-indigo-200 bg-indigo-50/90 px-3 py-1.5 text-xs font-bold text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300">
-                {boundaryArea.sqYards.toLocaleString()} Sq Yards (Gaj)
-              </span>
-              <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
                 {boundaryArea.sqFt.toLocaleString()} sq ft
-              </span>
-              <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                {boundaryArea.acres} Acres ({boundaryArea.bigha} Bigha)
               </span>
               <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                 Perimeter: {boundaryPerimeter.toLocaleString()} m
