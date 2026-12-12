@@ -9,7 +9,6 @@ import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { LocationHierarchyFields } from '@/components/property/LocationHierarchyFields';
 import { SearchableCombobox } from '@/components/ui/SearchableCombobox';
 import {
-  reverseGeocode,
   searchPlaces,
   type PlaceSearchResult,
   type PolygonAreaResult,
@@ -82,14 +81,11 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
   const [propertyStatus, setPropertyStatus] = useState<string>('pending');
   const [boundaryCoords, setBoundaryCoords] = useState<[number, number][]>([]);
   const [areaNotice, setAreaNotice] = useState<string | null>(null);
-  const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState<'photos' | 'video' | 'pdf' | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [manualImageUrl, setManualImageUrl] = useState('');
   const [showGovtRecords, setShowGovtRecords] = useState(false);
-  const reverseGeoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const skipNextReverseGeoRef = useRef(false);
   const isEditingCoordsRef = useRef(false);
   const [latInput, setLatInput] = useState('23.0298');
   const [lngInput, setLngInput] = useState('72.5293');
@@ -312,43 +308,7 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
     setTimeout(() => setAreaNotice(null), 4000);
   };
 
-  const syncLocationDetailsFromCoords = (lat: number, lng: number) => {
-    if (skipNextReverseGeoRef.current) {
-      skipNextReverseGeoRef.current = false;
-      return;
-    }
-    if (reverseGeoTimeoutRef.current) {
-      clearTimeout(reverseGeoTimeoutRef.current);
-    }
-    reverseGeoTimeoutRef.current = setTimeout(async () => {
-      setIsReverseGeocoding(true);
-      try {
-        const geo = await reverseGeocode(lat, lng);
-        if (geo.city || geo.locality || geo.pincode || geo.address || geo.state || geo.district) {
-          setFormData((prev) => ({
-            ...prev,
-            location: {
-              ...prev.location,
-              state: geo.state || prev.location.state,
-              district: geo.district || prev.location.district,
-              taluka: geo.taluka || prev.location.taluka,
-              city: geo.city || prev.location.city,
-              locality: geo.locality || prev.location.locality,
-              village: geo.village || geo.locality || prev.location.village,
-              society: geo.society !== undefined ? geo.society : prev.location.society,
-              pincode: geo.pincode || prev.location.pincode,
-              address: geo.address || prev.location.address,
-            },
-          }));
-        }
-      } finally {
-        setIsReverseGeocoding(false);
-      }
-    }, 450);
-  };
-
   const handlePlaceSelect = (place: PlaceSearchResult) => {
-    skipNextReverseGeoRef.current = true;
     setFormData((prev) => ({
       ...prev,
       location: {
@@ -973,12 +933,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                   <MapPin className="h-3.5 w-3.5 text-indigo-500" />
                   Pin on Map
                 </span>
-                {isReverseGeocoding && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-indigo-500">
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    Syncing address...
-                  </span>
-                )}
               </div>
 
               {areaNotice && (
@@ -993,7 +947,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                   lng={formData.location.coordinates[0]}
                   boundary={boundaryCoords}
                   onBoundaryChange={handleBoundaryChange}
-                  onPlaceSelect={handlePlaceSelect}
                   onApplyArea={handleApplyArea}
                   initialMode={formData.category === 'plot_land' ? 'boundary' : 'pin'}
                   onChange={({ lat, lng }) => {
@@ -1001,7 +954,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                       ...prev,
                       location: { ...prev.location, coordinates: [lng, lat] },
                     }));
-                    syncLocationDetailsFromCoords(lat, lng);
                   }}
                   className="h-64 w-full sm:h-80"
                 />
@@ -1039,7 +991,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                             ...prev,
                             location: { ...prev.location, coordinates: [parsedLng, parsedLat] },
                           }));
-                          syncLocationDetailsFromCoords(parsedLat, parsedLng);
                         }
                         return;
                       }
@@ -1061,7 +1012,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                           ...prev,
                           location: { ...prev.location, coordinates: [parsedLng, parsedLat] },
                         }));
-                        syncLocationDetailsFromCoords(parsedLat, parsedLng);
                       }
                     }}
                     placeholder="e.g. 23.029800"
@@ -1093,7 +1043,6 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                           ...prev,
                           location: { ...prev.location, coordinates: [parsedLng, parsedLat] },
                         }));
-                        syncLocationDetailsFromCoords(parsedLat, parsedLng);
                       }
                     }}
                     placeholder="e.g. 72.529300"
