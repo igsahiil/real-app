@@ -54,32 +54,7 @@ export default function HomePage() {
       {/* All Properties Listing Section */}
       <HomePropertiesSection />
 
-      {/* Post Your Property CTA Section */}
-      <section className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-indigo-100 bg-gradient-to-r from-indigo-600 via-indigo-700 to-slate-900 px-6 py-10 text-white shadow-lg sm:px-12 lg:flex lg:items-center lg:justify-between">
-          <div className="max-w-xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-100">
-              <PlusCircle className="h-3.5 w-3.5" />
-              Open to Everyone
-            </span>
-            <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Have a Property to Sell, Rent, or Lease?
-            </h2>
-            <p className="mt-2 text-sm text-indigo-100/90">
-              Anyone can submit a property in minutes — no agent account required. Our Admin team verifies your listing and handles buyer inquiries directly.
-            </p>
-          </div>
-          <div className="mt-6 flex shrink-0 items-center gap-4 lg:mt-0">
-            <Link
-              href="/agent/properties/new"
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-indigo-700 shadow-md transition hover:bg-indigo-50"
-            >
-              <PlusCircle className="h-4 w-4" />
-              <span>Post Your Property</span>
-            </Link>
-          </div>
-        </div>
-      </section>
+
 
       {/* Category Grid */}
       <section className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
