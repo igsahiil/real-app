@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { HeroMapSection } from '@/components/home/HeroMapSection';
 import { HomePropertiesSection } from '@/components/home/HomePropertiesSection';
 import { SmartCalculatorsSection } from '@/components/home/SmartCalculatorsSection';
-import { Building, Home, LandPlot, ShieldCheck, ArrowRight, PlusCircle } from 'lucide-react';
+import { Building, Home, LandPlot, ShieldCheck, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
   const categories = [
