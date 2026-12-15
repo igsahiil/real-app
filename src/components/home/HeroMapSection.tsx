@@ -48,7 +48,7 @@ export function HeroMapSection() {
   }, []);
 
   const cityOptions = React.useMemo(() => {
-    const base = ['Ahmedabad', 'Gandhinagar', 'Surat', 'Vadodara'];
+    const base = ['Ahmedabad', 'Gandhinagar', 'Kadi', 'Kalol'];
     const merged = Array.from(new Set([...base, ...dbCities])).sort((a, b) =>
       a.localeCompare(b)
     );

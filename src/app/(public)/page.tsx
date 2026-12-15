@@ -6,17 +6,17 @@ import { Building, Home, LandPlot, ShieldCheck, ArrowRight, PlusCircle } from 'l
 
 export default function HomePage() {
   const categories = [
-    { title: 'Residential Flats', icon: Building, count: '1,420+ Listings', href: '/properties?category=residential&propertyType=Apartment' },
-    { title: 'Villas & Bungalows', icon: Home, count: '380+ Listings', href: '/properties?category=residential&propertyType=Villa' },
-    { title: 'Commercial Offices', icon: Building, count: '560+ Listings', href: '/properties?category=commercial' },
-    { title: 'Plots & Land', icon: LandPlot, count: '290+ Listings', href: '/properties?category=plot_land' },
+    { title: 'Residential Flats', icon: Building, subtitle: 'Flats & Apartments', href: '/properties?category=residential&propertyType=Apartment' },
+    { title: 'Villas & Bungalows', icon: Home, subtitle: 'Independent Homes', href: '/properties?category=residential&propertyType=Villa' },
+    { title: 'Commercial Offices', icon: Building, subtitle: 'Offices & Retail', href: '/properties?category=commercial' },
+    { title: 'Plots & Land', icon: LandPlot, subtitle: 'Residential & NA Plots', href: '/properties?category=plot_land' },
   ];
 
   const featuredCities = [
-    { name: 'Ahmedabad', count: '1,240 properties', image: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?w=600&auto=format&fit=crop&q=80' },
-    { name: 'Gandhinagar', count: '410 properties', image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600&auto=format&fit=crop&q=80' },
-    { name: 'Vadodara', count: '320 properties', image: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=600&auto=format&fit=crop&q=80' },
-    { name: 'Surat', count: '580 properties', image: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=600&auto=format&fit=crop&q=80' },
+    { name: 'Kadi', subtitle: 'Explore verified properties', image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600&auto=format&fit=crop&q=80' },
+    { name: 'Kalol', subtitle: 'Explore verified properties', image: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=600&auto=format&fit=crop&q=80' },
+    { name: 'Ahmedabad', subtitle: 'Explore verified properties', image: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?w=600&auto=format&fit=crop&q=80' },
+    { name: 'Gandhinagar', subtitle: 'Explore verified properties', image: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=600&auto=format&fit=crop&q=80' },
   ];
 
   const featuredDevelopers = [
@@ -24,32 +24,24 @@ export default function HomePage() {
       code: 'SH',
       name: 'Shivalik Group',
       cities: 'Ahmedabad • Gandhinagar',
-      completed: '75 Completed',
-      ongoing: '14 Ongoing Projects',
       badgeBg: 'bg-slate-800 text-slate-200',
     },
     {
       code: 'GO',
       name: 'Goyal & Co',
-      cities: 'Ahmedabad • Surat',
-      completed: '210 Completed',
-      ongoing: '18 Ongoing Projects',
+      cities: 'Ahmedabad • Gandhinagar',
       badgeBg: 'bg-emerald-600 text-white',
     },
     {
       code: 'AD',
       name: 'Adani Realty',
       cities: 'Ahmedabad • Gandhinagar',
-      completed: '42 Completed',
-      ongoing: '11 Ongoing Projects',
       badgeBg: 'bg-indigo-600 text-white',
     },
     {
       code: 'PA',
       name: 'Pacifica Companies',
-      cities: 'Ahmedabad • Vadodara',
-      completed: '90 Completed',
-      ongoing: '9 Ongoing Projects',
+      cities: 'Ahmedabad • Kadi • Kalol',
       badgeBg: 'bg-amber-600 text-white',
     },
   ];
@@ -123,7 +115,7 @@ export default function HomePage() {
                 <h3 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
                   {cat.title}
                 </h3>
-                <p className="mt-1 text-xs text-slate-400">{cat.count}</p>
+                <p className="mt-1 text-xs text-slate-400">{cat.subtitle}</p>
               </Link>
             );
           })}
@@ -155,7 +147,7 @@ export default function HomePage() {
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
               <div className="absolute bottom-4 left-4 text-white">
                 <h4 className="text-xl font-bold">{city.name}</h4>
-                <p className="text-xs text-slate-300">{city.count}</p>
+                <p className="text-xs text-slate-300">{city.subtitle}</p>
               </div>
             </Link>
           ))}
@@ -201,8 +193,8 @@ export default function HomePage() {
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs font-semibold text-slate-300">
-                  <span>{dev.completed}</span>
-                  <span className="text-emerald-400">{dev.ongoing}</span>
+                  <span>Verified Developer</span>
+                  <span className="text-emerald-400">View Listings &rarr;</span>
                 </div>
               </Link>
             ))}
