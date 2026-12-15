@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, Suspense } from 'react';
-import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Property } from '@/types';
-import { formatPrice, formatRatePerUnit } from '@/lib/utils';
+import { PropertyListingCard } from '@/components/property/PropertyListingCard';
 import { CatalogMapView } from '@/components/map/CatalogMapView';
 import {
   Search,
@@ -13,10 +12,6 @@ import {
   Building,
   SlidersHorizontal,
   ArrowUpDown,
-  Bed,
-  Bath,
-  Maximize,
-  Sparkles,
   Crosshair,
   LayoutGrid,
   Map as MapIcon,
@@ -482,86 +477,7 @@ function PropertiesContent() {
           ) : (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
               {properties.map((prop) => (
-                <Link
-                  key={prop._id}
-                  href={`/properties/${prop.slug}`}
-                  className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900"
-                >
-                  <div className="relative h-52 w-full bg-slate-100 dark:bg-slate-800">
-                    {prop.images?.[0]?.url ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={prop.images[0].url}
-                        alt={prop.title}
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-slate-400">
-                        <Building className="h-8 w-8" />
-                      </div>
-                    )}
-
-                    <div className="absolute top-3 left-3 flex gap-1.5">
-                      <span className="rounded-full bg-slate-950/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
-                        For {prop.listingType}
-                      </span>
-                      {prop.isFeatured && (
-                        <span className="flex items-center gap-1 rounded-full bg-zinc-900/90 px-2.5 py-1 text-[10px] font-bold uppercase text-white backdrop-blur dark:bg-white/90 dark:text-zinc-950">
-                          <Sparkles className="h-3 w-3" /> Featured
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-5">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-xl font-extrabold text-slate-900 dark:text-white">
-                        {formatPrice(prop.price)}
-                      </span>
-                      {prop.listingType === 'rent' && (
-                        <span className="text-xs font-normal text-slate-400"> / mo</span>
-                      )}
-                      {formatRatePerUnit(prop.details) && (
-                        <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                          · {formatRatePerUnit(prop.details)}
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="mt-1 text-base font-semibold text-slate-800 line-clamp-1 group-hover:text-black dark:text-slate-100 dark:group-hover:text-white">
-                      {prop.title}
-                    </h3>
-
-                    <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-                      <span className="line-clamp-1">
-                        {prop.location.locality}, {prop.location.city}
-                      </span>
-                    </div>
-
-                    {/* Specs Row */}
-                    <div className="mt-4 flex items-center gap-4 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800">
-                      {Boolean(prop.details?.bedrooms) && (
-                        <div className="flex items-center gap-1">
-                          <Bed className="h-3.5 w-3.5 text-slate-400" />
-                          <span>{String(prop.details.bedrooms)} BHK</span>
-                        </div>
-                      )}
-                      {Boolean(prop.details?.bathrooms) && (
-                        <div className="flex items-center gap-1">
-                          <Bath className="h-3.5 w-3.5 text-slate-400" />
-                          <span>{String(prop.details.bathrooms)} Bath</span>
-                        </div>
-                      )}
-                      {Boolean(prop.details?.carpetArea) && (
-                        <div className="flex items-center gap-1">
-                          <Maximize className="h-3.5 w-3.5 text-slate-400" />
-                          <span>{String(prop.details.carpetArea)} sq ft</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </Link>
+                <PropertyListingCard key={prop._id} property={prop} />
               ))}
             </div>
           )}

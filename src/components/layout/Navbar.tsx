@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -16,125 +16,203 @@ import {
   Tag,
   Key,
   Layers,
+  Heart,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 
 export function Navbar() {
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-[1500] w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
-        <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           {/* Brand */}
-          <Link href="/" className="flex items-center">
-            <div className="relative h-11 w-auto max-w-[210px] sm:max-w-[250px]">
+          <Link href="/" className="flex shrink-0 items-center">
+            <div className="relative h-9 w-auto max-w-[165px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/header-logo-light.png"
                 alt="RV Group Property & Justice"
-                className="h-11 w-auto max-w-full object-contain dark:hidden"
+                className="h-9 w-auto max-w-full object-contain dark:hidden"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/header-logo-dark.png"
                 alt="RV Group Property & Justice"
-                className="hidden h-11 w-auto max-w-full object-contain dark:block"
+                className="hidden h-9 w-auto max-w-full object-contain dark:block"
               />
             </div>
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden items-center gap-7 md:flex">
+          <nav className="hidden items-center gap-3.5 xl:gap-5 lg:flex">
+            <Link
+              href="/"
+              className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-[13px] font-medium transition ${
+                pathname === '/'
+                  ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                  : 'text-slate-600 hover:text-black dark:text-slate-300 dark:hover:text-white'
+              }`}
+            >
+              Home
+            </Link>
             <Link
               href="/properties?listingType=sale"
-              className="text-sm font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
+              className="whitespace-nowrap text-[13px] font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
             >
               Buy
             </Link>
             <Link
               href="/properties?listingType=rent"
-              className="text-sm font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
+              className="whitespace-nowrap text-[13px] font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
             >
               Rent
             </Link>
             <Link
               href="/properties?category=commercial"
-              className="text-sm font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
+              className="whitespace-nowrap text-[13px] font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
             >
               Commercial
             </Link>
             <Link
               href="/properties?category=plot_land"
-              className="text-sm font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
+              className="whitespace-nowrap text-[13px] font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
             >
               Plots &amp; Land
             </Link>
-            {!user && (
-              <Link
-                href="/register-agent"
-                className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 transition hover:text-black dark:text-slate-200 dark:hover:text-white"
-              >
-                <Shield className="h-4 w-4 text-slate-700 dark:text-slate-300" />
-                Agent Onboarding
-              </Link>
-            )}
+            <Link
+              href="/#builders"
+              className="whitespace-nowrap text-[13px] font-medium text-slate-600 transition hover:text-black dark:text-slate-300 dark:hover:text-white"
+            >
+              Builders
+            </Link>
+            <Link
+              href="/calculators"
+              className={`inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium transition ${
+                pathname === '/calculators'
+                  ? 'font-semibold text-indigo-600 dark:text-indigo-400'
+                  : 'text-slate-600 hover:text-black dark:text-slate-300 dark:hover:text-white'
+              }`}
+            >
+              <span>Tools</span>
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                EMI
+              </span>
+            </Link>
           </nav>
 
           {/* Right Controls: Desktop Auth & Mobile Hamburger */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Desktop Auth */}
-            <div className="hidden md:flex md:items-center md:gap-3">
+            <div className="hidden md:flex md:items-center md:gap-2">
+              <Link
+                href="/agent/properties/new"
+                className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-black dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
+              >
+                <span>Post Property</span>
+                <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-zinc-950">
+                  FREE
+                </span>
+              </Link>
+
+              <Link
+                href="/dashboard/favorites"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                title="Saved Properties"
+                aria-label="Saved Properties"
+              >
+                <Heart className="h-4 w-4" />
+              </Link>
+
               {user ? (
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800">
-                    <UserIcon className="h-4 w-4 text-slate-500" />
-                    <span className="text-xs font-semibold text-slate-800 dark:text-white">
-                      {user.name}
-                    </span>
-                    <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white dark:bg-white dark:text-zinc-950">
-                      {user.role}
-                    </span>
-                  </div>
-
-                  {user.role === 'agent' && (
-                    <Link
-                      href="/agent/properties"
-                      className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
-                    >
-                      <LayoutDashboard className="h-3.5 w-3.5" />
-                      Dashboard
-                    </Link>
-                  )}
-
+                <div
+                  ref={userMenuRef}
+                  className="relative"
+                  onMouseEnter={() => setUserMenuOpen(true)}
+                  onMouseLeave={() => setUserMenuOpen(false)}
+                >
                   <button
-                    onClick={() => logout()}
-                    className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800"
-                    title="Log out"
+                    type="button"
+                    onClick={() => setUserMenuOpen((prev) => !prev)}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    aria-label="Account menu"
+                    title={user.name}
                   >
-                    <LogOut className="h-4 w-4" />
+                    <UserIcon className="h-4 w-4" />
                   </button>
+
+                  {userMenuOpen && (
+                    <div className="absolute right-0 top-full pt-2 w-56 z-50">
+                      <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                        <div className="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+                          <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                            {user.name}
+                          </p>
+                          <span className="mt-1 inline-block rounded bg-zinc-900 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white dark:bg-white dark:text-zinc-950">
+                            {user.role}
+                          </span>
+                        </div>
+
+                        <div className="mt-1 space-y-0.5">
+                          {(user.role === 'agent' || user.role === 'admin') && (
+                            <Link
+                              href={user.role === 'admin' ? '/admin/dashboard' : '/agent/properties'}
+                              onClick={() => setUserMenuOpen(false)}
+                              className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                            >
+                              <LayoutDashboard className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                              Dashboard
+                            </Link>
+                          )}
+
+                          <Link
+                            href="/dashboard/favorites"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                          >
+                            <Heart className="h-3.5 w-3.5 text-rose-500" />
+                            Saved Properties
+                          </Link>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              logout();
+                            }}
+                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                          >
+                            <LogOut className="h-3.5 w-3.5" />
+                            Log out
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <>
-                  <Link
-                    href="/login"
-                    className="flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <UserIcon className="h-4 w-4 text-slate-500" />
-                    Sign In
-                  </Link>
-
-                  <Link
-                    href="/agent/properties/new"
-                    className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-black dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
-                  >
-                    <PlusCircle className="h-4 w-4" />
-                    Post Property
-                  </Link>
-                </>
+                <Link
+                  href="/login"
+                  className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <UserIcon className="h-3.5 w-3.5 text-slate-500" />
+                  Sign In
+                </Link>
               )}
             </div>
 

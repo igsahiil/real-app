@@ -154,8 +154,11 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Smart Buyer Tools Banner */}
+      <SmartCalculatorsSection />
+
       {/* Trusted Developers Section */}
-      <section className="bg-[#08101c] py-12 text-white">
+      <section id="builders" className="bg-[#08101c] py-12 text-white">
         <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -202,28 +205,25 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Smart Buyer Tools Banner + Calculators */}
-      <SmartCalculatorsSection />
-
       {/* Trust & Moderation Banner */}
       <section className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-zinc-800 bg-gradient-to-r from-slate-950 via-zinc-950 to-black px-6 py-12 text-white shadow-xl sm:px-12 lg:flex lg:items-center lg:justify-between">
+        <div className="rounded-3xl border border-slate-200 bg-white px-6 py-10 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:px-12 lg:flex lg:items-center lg:justify-between">
           <div className="max-w-xl">
-            <div className="flex items-center gap-2 text-zinc-300">
+            <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
               <ShieldCheck className="h-5 w-5" />
-              <span className="text-sm font-semibold uppercase tracking-wider">Verified Agents</span>
+              <span className="text-xs font-bold uppercase tracking-wider">Verified Agents</span>
             </div>
-            <h3 className="mt-3 text-3xl font-black tracking-tight">
+            <h3 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
               Are you a real estate agent or broker?
             </h3>
-            <p className="mt-2 text-sm text-zinc-300">
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Join RV Group Ltd to list your properties and connect with genuine buyers and renters.
             </p>
           </div>
           <div className="mt-6 flex items-center gap-4 lg:mt-0">
             <Link
               href="/register-agent"
-              className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 shadow-md transition hover:bg-zinc-200"
+              className="rounded-xl bg-zinc-900 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-black dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               Apply as Verified Agent
             </Link>

@@ -311,7 +311,7 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
         </div>
 
         {/* Right Sticky Column: Agent / Admin Card & Contact Form */}
-        <aside className="space-y-6">
+        <aside id="inquiry" className="space-y-6">
           {(() => {
             const isAdminManaged =
               !agent ||

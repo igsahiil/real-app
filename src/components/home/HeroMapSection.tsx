@@ -12,8 +12,6 @@ import {
   ShieldCheck,
   Zap,
   Users,
-  SlidersHorizontal,
-  ArrowRight,
   RotateCcw,
   Building2,
   CheckCircle2,
@@ -32,9 +30,9 @@ export function HeroMapSection() {
   const [dbCities, setDbCities] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
-  const [showFiltersModal, setShowFiltersModal] = useState(false);
   const [bedrooms, setBedrooms] = useState<string>('');
   const [priceRange, setPriceRange] = useState<string>('');
+  const [propertyType, setPropertyType] = useState<string>('');
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
 
   useEffect(() => {
@@ -89,6 +87,7 @@ export function HeroMapSection() {
         params.set('view', 'map');
         if (listingType) params.set('listingType', listingType);
         if (category) params.set('category', category);
+        if (propertyType) params.set('propertyType', propertyType);
         if (city) params.set('city', city);
         if (debouncedSearch) params.set('q', debouncedSearch);
         if (bedrooms) params.set('bedrooms', bedrooms);
@@ -110,7 +109,7 @@ export function HeroMapSection() {
         }
       }
     },
-    [listingType, category, city, debouncedSearch, priceRange, bedrooms, getPriceBounds]
+    [listingType, category, propertyType, city, debouncedSearch, priceRange, bedrooms, getPriceBounds]
   );
 
   useEffect(() => {
@@ -122,20 +121,18 @@ export function HeroMapSection() {
   const handleResetFilters = () => {
     setListingType('sale');
     setCategory('');
+    setPropertyType('');
     setCity('');
     setSearchQuery('');
     setBedrooms('');
     setPriceRange('');
   };
 
-  const hasActiveFilters = Boolean(
-    category || bedrooms || priceRange || searchQuery || city
-  );
-
   const getCatalogLink = () => {
     const params = new URLSearchParams();
     if (listingType) params.set('listingType', listingType);
     if (category) params.set('category', category);
+    if (propertyType) params.set('propertyType', propertyType);
     if (city) params.set('city', city);
     if (searchQuery) params.set('q', searchQuery);
     if (bedrooms) params.set('bedrooms', bedrooms);
@@ -233,268 +230,152 @@ export function HeroMapSection() {
               </div>
             </div>
 
-            {/* Centered Floating White Search Capsule */}
-            <div className="lg:pointer-events-auto mx-auto mt-7 w-full max-w-4xl lg:mt-10">
-              <div className="rounded-2xl sm:rounded-full border border-slate-200/80 bg-white p-2 shadow-[0_20px_50px_rgba(0,0,0,0.45)] text-slate-900">
-                {/* DESKTOP HORIZONTAL CAPSULE */}
-                <div className="hidden sm:flex items-center gap-2">
-                  {/* Listing Type Tabs: Buy, Rent, Lease */}
-                  <div className="flex items-center gap-1 rounded-full bg-slate-100/80 p-1 shrink-0">
-                    {[
-                      { id: 'sale', label: 'Buy' },
-                      { id: 'rent', label: 'Rent' },
-                      { id: 'lease', label: 'Lease' },
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setListingType(t.id)}
-                        className={`rounded-full px-4 py-2 text-xs font-bold transition ${
-                          listingType === t.id
-                            ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
+            {/* Centered Floating White Search Card */}
+            <div className="lg:pointer-events-auto mx-auto mt-7 w-full max-w-5xl lg:mt-10">
+              <div className="rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+                {/* Top Tabs */}
+                <div className="flex flex-wrap items-center gap-1 border-b border-slate-100 px-4 pt-2 sm:gap-4 sm:px-6">
+                  {[
+                    { id: 'buy', label: 'Buy', active: listingType === 'sale' && !category, onClick: () => { setListingType('sale'); setCategory(''); } },
+                    { id: 'rent', label: 'Rent', active: listingType === 'rent' && !category, onClick: () => { setListingType('rent'); setCategory(''); } },
+                    { id: 'lease', label: 'Lease', active: listingType === 'lease' && !category, onClick: () => { setListingType('lease'); setCategory(''); } },
+                    { id: 'commercial', label: 'Commercial', active: category === 'commercial', onClick: () => { setCategory('commercial'); setListingType(''); } },
+                    { id: 'plot_land', label: 'Plots & Land', active: category === 'plot_land', onClick: () => { setCategory('plot_land'); setListingType(''); } },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={tab.onClick}
+                      className={`border-b-2 px-2 py-3 text-xs font-bold transition sm:px-3 sm:text-sm ${
+                        tab.active
+                          ? 'border-indigo-600 text-indigo-700'
+                          : 'border-transparent text-slate-500 hover:text-slate-900'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
-                  {/* Divider */}
-                  <div className="h-6 w-px bg-slate-200 shrink-0" />
-
-                  {/* City Selector */}
-                  <div className="flex items-center gap-1.5 px-2.5 py-2 shrink-0">
-                    <MapPin className="h-4 w-4 text-indigo-600 shrink-0" />
+                {/* Main Filter Row */}
+                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-12 lg:items-end">
+                  <div className="lg:col-span-3">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      City
+                    </label>
                     <select
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500"
                     >
                       {cityOptions.map((c) => (
-                        <option key={c.name} value={c.name}>
+                        <option key={c.name || 'all'} value={c.name}>
                           {c.label}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  {/* Locality / Keyword Search Input */}
-                  <div className="flex flex-1 items-center gap-2 rounded-full bg-slate-100/90 px-4 py-2.5">
-                    <Search className="h-4 w-4 text-slate-400 shrink-0" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search locality, project, or society..."
-                      className="w-full bg-transparent text-xs font-medium text-slate-800 placeholder-slate-400 outline-none"
-                    />
-                  </div>
-
-                  {/* Filters Button */}
-                  <button
-                    type="button"
-                    onClick={() => setShowFiltersModal(!showFiltersModal)}
-                    className={`flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-bold transition shrink-0 ${
-                      showFiltersModal || bedrooms || priceRange || category
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    <span>Filters</span>
-                    {(bedrooms || priceRange || category) && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
-                    )}
-                  </button>
-
-                  {/* Search CTA Button */}
-                  <Link
-                    href={getCatalogLink()}
-                    className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-600/30 transition hover:opacity-95 shrink-0"
-                  >
-                    <span>Search</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-
-                {/* MOBILE COMPACT CAPSULE (42px+ touch targets, does not hide map below) */}
-                <div className="flex sm:hidden flex-col gap-2">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-                      {[
-                        { id: 'sale', label: 'Buy' },
-                        { id: 'rent', label: 'Rent' },
-                        { id: 'lease', label: 'Lease' },
-                      ].map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => setListingType(t.id)}
-                          className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                            listingType === t.id
-                              ? 'bg-indigo-600 text-white shadow-sm'
-                              : 'text-slate-600'
-                          }`}
-                        >
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 min-h-[42px]">
-                      <MapPin className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                      <select
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        className="bg-transparent text-xs font-bold text-slate-800 outline-none"
-                      >
-                        {cityOptions.map((c) => (
-                          <option key={c.name} value={c.name}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <div className="flex flex-1 items-center gap-2 rounded-xl bg-slate-100 px-3 min-h-[42px]">
-                      <Search className="h-4 w-4 text-slate-400 shrink-0" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search locality, project..."
-                        className="w-full bg-transparent text-xs font-medium text-slate-800 placeholder-slate-400 outline-none"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowFiltersModal(!showFiltersModal)}
-                      className={`flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition shrink-0 ${
-                        showFiltersModal || bedrooms || priceRange || category
-                          ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                          : 'border-slate-200 bg-white text-slate-700'
-                      }`}
-                      aria-label="Filter properties"
+                  <div className="lg:col-span-3">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Property Type
+                    </label>
+                    <select
+                      value={propertyType}
+                      onChange={(e) => setPropertyType(e.target.value)}
+                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500"
                     >
-                      <SlidersHorizontal className="h-4 w-4" />
-                    </button>
+                      <option value="">All Property Types</option>
+                      <option value="Apartment">Apartment</option>
+                      <option value="Villa / Bungalow">Villa / Bungalow</option>
+                      <option value="Independent House">Independent House</option>
+                      <option value="Office Space">Office Space</option>
+                      <option value="Retail Shop">Retail Shop</option>
+                      <option value="Residential Plot">Residential Plot</option>
+                      <option value="NA Land (Non-Agricultural)">NA Land</option>
+                      <option value="Agricultural Land">Agricultural Land</option>
+                    </select>
+                  </div>
 
+                  <div className="lg:col-span-2">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      BHK / Config
+                    </label>
+                    <select
+                      value={bedrooms}
+                      onChange={(e) => setBedrooms(e.target.value)}
+                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500"
+                    >
+                      <option value="">Any BHK</option>
+                      <option value="1">1 BHK</option>
+                      <option value="2">2 BHK</option>
+                      <option value="3">3 BHK</option>
+                      <option value="4">4+ BHK</option>
+                    </select>
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Max Budget
+                    </label>
+                    <select
+                      value={priceRange}
+                      onChange={(e) => setPriceRange(e.target.value)}
+                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500"
+                    >
+                      <option value="">Any Budget</option>
+                      <option value="under_50l">Under ₹50 Lac</option>
+                      <option value="50l_1cr">₹50 Lac - ₹1 Cr</option>
+                      <option value="1cr_2cr">₹1 Cr - ₹2 Cr</option>
+                      <option value="above_2cr">Above ₹2 Cr</option>
+                    </select>
+                  </div>
+
+                  <div className="lg:col-span-2">
                     <Link
                       href={getCatalogLink()}
-                      className="flex min-h-[42px] items-center gap-1 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-xs font-bold text-white shadow-sm shrink-0"
-                      aria-label="Search"
+                      className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-bold text-white shadow-md shadow-indigo-600/25 transition hover:opacity-95"
                     >
-                      <span>Go</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <Search className="h-4 w-4" />
+                      <span>Search</span>
                     </Link>
                   </div>
                 </div>
 
-                {/* Expandable Advanced Filters Drawer */}
-                {showFiltersModal && (
-                  <div className="mt-2.5 border-t border-slate-100 pt-3 px-3 pb-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      {/* Category */}
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Category
-                        </span>
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {[
-                            { id: '', label: 'All' },
-                            { id: 'residential', label: 'Residential' },
-                            { id: 'commercial', label: 'Commercial' },
-                            { id: 'plot_land', label: 'Plots' },
-                          ].map((cat) => (
-                            <button
-                              key={cat.id}
-                              type="button"
-                              onClick={() => setCategory(cat.id)}
-                              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                                category === cat.id
-                                  ? 'bg-indigo-600 text-white'
-                                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                              }`}
-                            >
-                              {cat.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* BHK Filter */}
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Configuration (BHK)
-                        </span>
-                        <div className="mt-1.5 flex gap-1">
-                          {['', '1', '2', '3', '4'].map((bhk) => (
-                            <button
-                              key={bhk}
-                              type="button"
-                              onClick={() => setBedrooms(bhk)}
-                              className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-                                bedrooms === bhk
-                                  ? 'bg-indigo-600 text-white'
-                                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                              }`}
-                            >
-                              {bhk ? `${bhk} BHK` : 'All'}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Budget Range */}
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Budget Range
-                        </span>
-                        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                          {[
-                            { id: '', label: 'Any Budget' },
-                            { id: 'under_50l', label: '< ₹50 Lac' },
-                            { id: '50l_1cr', label: '₹50L - ₹1 Cr' },
-                            { id: '1cr_2cr', label: '₹1 Cr - ₹2 Cr' },
-                          ].map((b) => (
-                            <button
-                              key={b.id}
-                              type="button"
-                              onClick={() => setPriceRange(b.id)}
-                              className={`rounded-lg py-1.5 px-2 text-center text-[11px] font-semibold transition ${
-                                priceRange === b.id
-                                  ? 'bg-indigo-600 text-white'
-                                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                              }`}
-                            >
-                              {b.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    {hasActiveFilters && (
-                      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2">
-                        <span className="text-[11px] text-slate-500">
-                          Showing {properties.length} live matches in {city}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleResetFilters}
-                          className="flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:underline"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          Reset Filters
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
+                {/* Trending Localities Row */}
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3 sm:px-6">
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    Trending Localities:
+                  </span>
+                  {[
+                    { label: 'SG Highway, Ahmedabad', city: 'Ahmedabad', q: 'SG Highway' },
+                    { label: 'GIFT City, Gandhinagar', city: 'Gandhinagar', q: 'GIFT City' },
+                    { label: 'Alkapuri, Vadodara', city: 'Vadodara', q: 'Alkapuri' },
+                    { label: 'Vesu, Surat', city: 'Surat', q: 'Vesu' },
+                  ].map((loc) => (
+                    <button
+                      key={loc.label}
+                      type="button"
+                      onClick={() => {
+                        setCity(loc.city);
+                        setSearchQuery(loc.q);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                    >
+                      {loc.label}
+                    </button>
+                  ))}
+                  {(city || propertyType || bedrooms || priceRange || searchQuery || category) && (
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Reset
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
