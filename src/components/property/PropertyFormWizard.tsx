@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { LocationHierarchyFields } from '@/components/property/LocationHierarchyFields';
@@ -72,9 +73,12 @@ const LISTING_TYPES = [
 
 export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFormWizardProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const [step, setStep] = useState(
     initialStep && initialStep >= 1 && initialStep <= 3 ? initialStep : 1
   );
+  const [submittedForReview, setSubmittedForReview] = useState(false);
+  const [guestContact, setGuestContact] = useState({ name: '', phone: '', email: '' });
   const [fetching, setFetching] = useState(mode === 'edit');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -398,6 +402,14 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
 
   const validateStep = (targetStep: number): string | null => {
     if (targetStep === 1) {
+      if (mode === 'create' && !user) {
+        if (guestContact.name.trim().length < 2) {
+          return 'Please enter your full name (at least 2 characters).';
+        }
+        if (guestContact.phone.trim().length < 6) {
+          return 'Please enter a valid phone number.';
+        }
+      }
       if (formData.title.trim().length < 5) {
         return 'Please enter a property title (at least 5 characters).';
       }
@@ -488,10 +500,17 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
     try {
       if (mode === 'edit' && propertyId) {
         await api.put(`/api/v1/agent/properties/${propertyId}`, formData);
-      } else {
+        router.push('/agent/properties');
+      } else if (user && (user.role === 'agent' || user.role === 'admin')) {
         await api.post('/api/v1/agent/properties', formData);
+        router.push(user.role === 'admin' ? '/admin/properties' : '/agent/properties');
+      } else {
+        await api.post(
+          '/api/v1/properties',
+          user ? formData : { ...formData, guestContact }
+        );
+        setSubmittedForReview(true);
       }
-      router.push('/agent/properties');
     } catch (err: unknown) {
       const msg =
         err && typeof err === 'object' && 'message' in err
@@ -515,6 +534,42 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
         <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
           Loading property details...
         </p>
+      </div>
+    );
+  }
+
+  if (submittedForReview) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16">
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-[#1C2536]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
+            <CheckCircle2 className="h-7 w-7" />
+          </div>
+          <h2 className="mt-5 text-2xl font-bold text-slate-900 dark:text-white">
+            Property Submitted for Review
+          </h2>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            Thank you! Your property has been sent to our Admin team for approval. Once approved, it will appear on the website and all buyer inquiries will be handled by our Admin desk.
+          </p>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
+            <Link
+              href="/properties"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            >
+              Browse Properties
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setSubmittedForReview(false);
+                setStep(1);
+              }}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 px-6 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Post Another Property
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -632,6 +687,52 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
         {/* ================= STEP 1: BASICS & PRICE ================= */}
         {step === 1 && (
           <div className="space-y-6">
+            {mode === 'create' && !user && (
+              <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 dark:border-indigo-500/20 dark:bg-indigo-950/20">
+                <p className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  Your Contact Details (For Admin Verification)
+                </p>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className={labelClass}>Your Name *</label>
+                    <input
+                      type="text"
+                      value={guestContact.name}
+                      onChange={(e) =>
+                        setGuestContact((prev) => ({ ...prev, name: e.target.value }))
+                      }
+                      placeholder="Full Name"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Phone Number *</label>
+                    <input
+                      type="tel"
+                      value={guestContact.phone}
+                      onChange={(e) =>
+                        setGuestContact((prev) => ({ ...prev, phone: e.target.value }))
+                      }
+                      placeholder="+91 98765 43210"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Email (Optional)</label>
+                    <input
+                      type="email"
+                      value={guestContact.email}
+                      onChange={(e) =>
+                        setGuestContact((prev) => ({ ...prev, email: e.target.value }))
+                      }
+                      placeholder="you@example.com"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Listing Type Segmented Control */}
             <div>
               <span className={labelClass}>Listing Type *</span>

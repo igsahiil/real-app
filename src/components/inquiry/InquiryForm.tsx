@@ -7,9 +7,14 @@ import { Mail, Phone, User, Clock, CheckCircle, AlertCircle, Send } from 'lucide
 interface InquiryFormProps {
   propertyId: string;
   propertyTitle: string;
+  recipientLabel?: 'Agent' | 'Admin';
 }
 
-export function InquiryForm({ propertyId, propertyTitle }: InquiryFormProps) {
+export function InquiryForm({
+  propertyId,
+  propertyTitle,
+  recipientLabel = 'Agent',
+}: InquiryFormProps) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -49,7 +54,9 @@ export function InquiryForm({ propertyId, propertyTitle }: InquiryFormProps) {
         </div>
         <h4 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Inquiry Dispatched</h4>
         <p className="mt-1 text-xs text-slate-500">
-          The listing broker has been notified and will contact you at {formData.phone || formData.email}.
+          {recipientLabel === 'Admin'
+            ? `Our Admin team has received your inquiry and will contact you at ${formData.phone || formData.email}.`
+            : `The listing broker has been notified and will contact you at ${formData.phone || formData.email}.`}
         </p>
       </div>
     );
@@ -143,7 +150,7 @@ export function InquiryForm({ propertyId, propertyTitle }: InquiryFormProps) {
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-black disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
       >
         <Send className="h-3.5 w-3.5" />
-        {loading ? 'Sending Inquiry...' : 'Send Inquiry to Agent'}
+        {loading ? 'Sending Inquiry...' : `Send Inquiry to ${recipientLabel}`}
       </button>
     </form>
   );

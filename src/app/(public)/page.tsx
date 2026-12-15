@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { HeroMapSection } from '@/components/home/HeroMapSection';
-import { Building, Home, LandPlot, ShieldCheck, ArrowRight } from 'lucide-react';
+import { HomePropertiesSection } from '@/components/home/HomePropertiesSection';
+import { SmartCalculatorsSection } from '@/components/home/SmartCalculatorsSection';
+import { Building, Home, LandPlot, ShieldCheck, ArrowRight, PlusCircle } from 'lucide-react';
 
 export default function HomePage() {
   const categories = [
@@ -17,10 +19,75 @@ export default function HomePage() {
     { name: 'Surat', count: '580 properties', image: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=600&auto=format&fit=crop&q=80' },
   ];
 
+  const featuredDevelopers = [
+    {
+      code: 'SH',
+      name: 'Shivalik Group',
+      cities: 'Ahmedabad • Gandhinagar',
+      completed: '75 Completed',
+      ongoing: '14 Ongoing Projects',
+      badgeBg: 'bg-slate-800 text-slate-200',
+    },
+    {
+      code: 'GO',
+      name: 'Goyal & Co',
+      cities: 'Ahmedabad • Surat',
+      completed: '210 Completed',
+      ongoing: '18 Ongoing Projects',
+      badgeBg: 'bg-emerald-600 text-white',
+    },
+    {
+      code: 'AD',
+      name: 'Adani Realty',
+      cities: 'Ahmedabad • Gandhinagar',
+      completed: '42 Completed',
+      ongoing: '11 Ongoing Projects',
+      badgeBg: 'bg-indigo-600 text-white',
+    },
+    {
+      code: 'PA',
+      name: 'Pacifica Companies',
+      cities: 'Ahmedabad • Vadodara',
+      completed: '90 Completed',
+      ongoing: '9 Ongoing Projects',
+      badgeBg: 'bg-amber-600 text-white',
+    },
+  ];
+
   return (
     <div className="space-y-16 pb-16">
       {/* Interactive Hero Map Section with Real-Time Filtering */}
       <HeroMapSection />
+
+      {/* All Properties Listing Section */}
+      <HomePropertiesSection />
+
+      {/* Post Your Property CTA Section */}
+      <section className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-indigo-100 bg-gradient-to-r from-indigo-600 via-indigo-700 to-slate-900 px-6 py-10 text-white shadow-lg sm:px-12 lg:flex lg:items-center lg:justify-between">
+          <div className="max-w-xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-100">
+              <PlusCircle className="h-3.5 w-3.5" />
+              Open to Everyone
+            </span>
+            <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Have a Property to Sell, Rent, or Lease?
+            </h2>
+            <p className="mt-2 text-sm text-indigo-100/90">
+              Anyone can submit a property in minutes — no agent account required. Our Admin team verifies your listing and handles buyer inquiries directly.
+            </p>
+          </div>
+          <div className="mt-6 flex shrink-0 items-center gap-4 lg:mt-0">
+            <Link
+              href="/agent/properties/new"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-indigo-700 shadow-md transition hover:bg-indigo-50"
+            >
+              <PlusCircle className="h-4 w-4" />
+              <span>Post Your Property</span>
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* Category Grid */}
       <section className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -94,6 +161,57 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* Trusted Developers Section */}
+      <section className="bg-[#08101c] py-12 text-white">
+        <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-white">
+                Trusted Developers Across Gujarat
+              </h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Explore projects by leading real estate developers
+              </p>
+            </div>
+            <Link
+              href="/properties"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-400 transition hover:underline"
+            >
+              Explore All Projects <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {featuredDevelopers.map((dev) => (
+              <Link
+                key={dev.name}
+                href={`/properties?q=${encodeURIComponent(dev.name)}`}
+                className="rounded-2xl border border-slate-800 bg-[#0d1726] p-5 transition hover:border-emerald-500/50 hover:bg-[#111e31]"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold ${dev.badgeBg}`}
+                  >
+                    {dev.code}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold text-white">{dev.name}</h3>
+                    <p className="truncate text-xs text-slate-400">{dev.cities}</p>
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs font-semibold text-slate-300">
+                  <span>{dev.completed}</span>
+                  <span className="text-emerald-400">{dev.ongoing}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Smart Buyer Tools Banner + Calculators */}
+      <SmartCalculatorsSection />
 
       {/* Trust & Moderation Banner */}
       <section className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

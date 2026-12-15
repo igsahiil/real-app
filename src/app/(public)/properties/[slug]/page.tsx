@@ -310,34 +310,55 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
           />
         </div>
 
-        {/* Right Sticky Column: Agent Card & Contact Form */}
+        {/* Right Sticky Column: Agent / Admin Card & Contact Form */}
         <aside className="space-y-6">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white shadow-md dark:bg-white dark:text-zinc-950">
-                <Building className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {agent?.name || 'Verified Agent'}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {agentProfile?.agencyName || 'RV Group Ltd Network'}
-                </p>
-              </div>
-            </div>
+          {(() => {
+            const isAdminManaged =
+              !agent ||
+              property.postedByType === 'guest' ||
+              property.postedByType === 'user';
+            return (
+              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white shadow-md dark:bg-white dark:text-zinc-950">
+                    <Building className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      {isAdminManaged ? 'RV Group Ltd Support' : agent?.name || 'Verified Agent'}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {isAdminManaged
+                        ? 'Official Admin Desk'
+                        : agentProfile?.agencyName || 'RV Group Ltd Network'}
+                    </p>
+                  </div>
+                </div>
 
-            {agentProfile?.licenseNo && (
-              <div className="mt-4 flex items-center gap-1.5 rounded-xl bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                <span>RERA Verified: {agentProfile.licenseNo}</span>
-              </div>
-            )}
+                {isAdminManaged ? (
+                  <div className="mt-4 flex items-center gap-1.5 rounded-xl bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                    <span>Admin Verified Listing</span>
+                  </div>
+                ) : (
+                  agentProfile?.licenseNo && (
+                    <div className="mt-4 flex items-center gap-1.5 rounded-xl bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <ShieldCheck className="h-4 w-4 shrink-0" />
+                      <span>RERA Verified: {agentProfile.licenseNo}</span>
+                    </div>
+                  )
+                )}
 
-            <div className="mt-6 border-t border-slate-100 pt-6 dark:border-slate-800">
-              <InquiryForm propertyId={property._id} propertyTitle={property.title} />
-            </div>
-          </div>
+                <div className="mt-6 border-t border-slate-100 pt-6 dark:border-slate-800">
+                  <InquiryForm
+                    propertyId={property._id}
+                    propertyTitle={property.title}
+                    recipientLabel={isAdminManaged ? 'Admin' : 'Agent'}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </aside>
       </div>
     </div>

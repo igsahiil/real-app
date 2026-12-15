@@ -57,7 +57,13 @@ export interface PropertyImage {
 
 export interface Property {
   _id: string;
-  agentId: string;
+  agentId?: string;
+  postedByType?: 'agent' | 'user' | 'guest' | 'admin';
+  guestContact?: {
+    name: string;
+    phone: string;
+    email?: string;
+  };
   title: string;
   slug: string;
   description: string;

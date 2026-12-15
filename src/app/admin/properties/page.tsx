@@ -169,7 +169,9 @@ export default function AdminPropertiesPage() {
       p.location?.locality?.toLowerCase().includes(query) ||
       p.propertyType?.toLowerCase().includes(query) ||
       agentObj?.name?.toLowerCase().includes(query) ||
-      agentObj?.email?.toLowerCase().includes(query)
+      agentObj?.email?.toLowerCase().includes(query) ||
+      p.guestContact?.name?.toLowerCase().includes(query) ||
+      p.guestContact?.phone?.toLowerCase().includes(query)
     );
   });
 
@@ -294,9 +296,22 @@ export default function AdminPropertiesPage() {
                   <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
                     <UserIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                     <div className="min-w-0">
-                      <p className="truncate font-semibold">{agentObj?.name || 'Agent'}</p>
-                      {agentObj?.email && (
-                        <p className="truncate text-[11px] text-slate-400">{agentObj.email}</p>
+                      <p className="truncate font-semibold">
+                        {prop.postedByType === 'guest'
+                          ? prop.guestContact?.name || 'Guest Owner'
+                          : agentObj?.name || 'Agent'}
+                        {(prop.postedByType === 'guest' || prop.postedByType === 'user') && (
+                          <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                            {prop.postedByType === 'guest' ? 'Guest' : 'Public'}
+                          </span>
+                        )}
+                      </p>
+                      {(prop.guestContact?.phone || agentObj?.phone || agentObj?.email) && (
+                        <p className="truncate text-[11px] text-slate-400">
+                          {prop.postedByType === 'guest'
+                            ? `${prop.guestContact?.phone || ''}${prop.guestContact?.email ? ` · ${prop.guestContact.email}` : ''}`
+                            : agentObj?.email || agentObj?.phone}
+                        </p>
                       )}
                     </div>
                   </div>
