@@ -3,9 +3,6 @@ import { HeroMapSection } from '@/components/home/HeroMapSection';
 import { HomePropertiesSection } from '@/components/home/HomePropertiesSection';
 import { SmartCalculatorsSection } from '@/components/home/SmartCalculatorsSection';
 import {
-  Home,
-  CheckCircle2,
-  Smile,
   MapPin,
   FileText,
   ShieldCheck,
@@ -156,48 +153,6 @@ export default function HomePage() {
     <div className="bg-[#F8FAFC] dark:bg-slate-950">
       {/* Interactive Hero Map Section with Real-Time Filtering (Unchanged) */}
       <HeroMapSection />
-
-      {/* STATISTICS COUNTERS BAR */}
-      <div className="container relative z-10 mx-auto -mt-7 max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-lg dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#1A7A3A] dark:bg-emerald-500/15 dark:text-emerald-400">
-              <Home className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white">12,450+</div>
-              <div className="text-xs font-medium text-slate-500">Properties Listed</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
-              <CheckCircle2 className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white">8,920+</div>
-              <div className="text-xs font-medium text-slate-500">RERA &amp; 7/12 Verified</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
-              <Smile className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white">5,400+</div>
-              <div className="text-xs font-medium text-slate-500">Happy Families &amp; Investors</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400">
-              <MapPin className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white">145+</div>
-              <div className="text-xs font-medium text-slate-500">Prime Areas Covered</div>
-            </div>
-          </div>
-        </div>
-      </div>
 
       {/* BROWSE BY CATEGORY CARDS */}
       <section className="container mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
