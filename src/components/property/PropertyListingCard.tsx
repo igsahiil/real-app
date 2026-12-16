@@ -75,15 +75,15 @@ export function PropertyListingCard({ property }: PropertyListingCardProps) {
 
         {/* Top Left Badges */}
         <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-          <span className="rounded-md bg-slate-950/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
+          <span className="rounded-lg bg-[#0B192C]/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
             {property.listingType === 'sale' ? 'BUY' : property.listingType.toUpperCase()}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-indigo-600/95 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
+          <span className="inline-flex items-center gap-1 rounded-lg bg-[#1A7A3A] px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">
             <Check className="h-2.5 w-2.5" />
             Verified
           </span>
           {property.isFeatured && (
-            <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold uppercase text-slate-950">
+            <span className="rounded-lg bg-[#D4AF37] px-2 py-1 text-[10px] font-extrabold uppercase text-[#0B192C]">
               NEW
             </span>
           )}
@@ -181,7 +181,7 @@ export function PropertyListingCard({ property }: PropertyListingCardProps) {
             </Link>
             <Link
               href={`/properties/${property.slug}#inquiry`}
-              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"
+              className="rounded-xl bg-[#1A7A3A] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800"
             >
               Contact
             </Link>

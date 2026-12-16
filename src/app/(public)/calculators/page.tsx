@@ -75,32 +75,41 @@ function CalculatorsContent() {
   }, [inputValue, selectedUnit]);
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Home
-          </Link>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Smart Buyer Calculators
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Estimate your monthly Home Loan EMI and convert Gujarat land units instantly.
-          </p>
-        </div>
+    <div>
+      <div className="bg-[#0B192C] px-4 py-12 text-white sm:px-6 lg:px-8">
+        <div className="container mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF37] hover:underline"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Home
+            </Link>
+            <div className="mt-2">
+              <span className="inline-block rounded-full bg-[#D4AF37]/20 px-3 py-1 text-xs font-bold text-[#D4AF37]">
+                Financial &amp; Land Tools
+              </span>
+            </div>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
+              Real Estate Calculators &amp; Gujarat Land Converter
+            </h1>
+            <p className="mt-1 text-sm text-slate-300">
+              Estimate your monthly Home Loan EMI and convert Gujarat Vigha / Vaar units effortlessly.
+            </p>
+          </div>
 
-        <Link
-          href="/agent/properties/new"
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"
-        >
-          <PlusCircle className="h-4 w-4" />
-          <span>Post Property Free</span>
-        </Link>
+          <Link
+            href="/agent/properties/new"
+            className="inline-flex items-center gap-2 self-start rounded-xl bg-[#1A7A3A] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 sm:self-auto"
+          >
+            <PlusCircle className="h-4 w-4" />
+            <span>Post Property Free</span>
+          </Link>
+        </div>
       </div>
+
+      <div className="container mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Home Loan EMI Calculator */}
@@ -180,10 +189,10 @@ function CalculatorsContent() {
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-4 rounded-2xl bg-slate-950 p-5 text-white">
+          <div className="mt-6 grid grid-cols-2 gap-4 rounded-2xl border border-slate-800 bg-[#0B192C] p-5 text-white">
             <div>
               <span className="block text-[11px] font-medium text-slate-400">Monthly EMI</span>
-              <span className="mt-1 block text-2xl font-extrabold tabular-nums text-indigo-400">
+              <span className="mt-1 block text-2xl font-extrabold tabular-nums text-emerald-400">
                 {formatINR(monthlyEmi)}
               </span>
             </div>
@@ -191,7 +200,7 @@ function CalculatorsContent() {
               <span className="block text-[11px] font-medium text-slate-400">
                 Total Interest Payable
               </span>
-              <span className="mt-1 block text-xl font-bold tabular-nums text-white">
+              <span className="mt-1 block text-xl font-bold tabular-nums text-[#D4AF37]">
                 {formatINR(totalInterest)}
               </span>
             </div>
@@ -292,6 +301,7 @@ function CalculatorsContent() {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

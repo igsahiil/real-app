@@ -8,9 +8,9 @@ export function SmartCalculatorsSection() {
   return (
     <section className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       {/* Smart Buyer Tools Banner */}
-      <div className="rounded-3xl border border-indigo-900/40 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 px-6 py-8 text-white shadow-xl sm:px-10 lg:flex lg:items-center lg:justify-between">
+      <div className="rounded-3xl border border-slate-800 bg-gradient-to-r from-[#1A7A3A] via-[#0B192C] to-[#0B192C] px-6 py-8 text-white shadow-xl sm:px-10 lg:flex lg:items-center lg:justify-between">
         <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3 py-1 text-[11px] font-semibold text-indigo-200">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/20 px-3 py-1 text-[11px] font-semibold text-[#D4AF37]">
             <Sparkles className="h-3 w-3" />
             Smart Buyer Tools
           </span>
@@ -18,14 +18,14 @@ export function SmartCalculatorsSection() {
             Plan Your Purchase with Smart Calculators
           </h2>
           <p className="mt-2 text-sm text-slate-300">
-            Calculate monthly Home Loan EMI, check your loan eligibility, or convert Gujarat land units (Vigha, Vaar, Sq. Yards, Sq. Feet, Acre) instantly.
+            Calculate monthly Home Loan EMI, check your loan eligibility, or convert Gujarat land units (Vigha, Vaar, Sq. Yards, Sq. Feet, Acre, Guntha) instantly.
           </p>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3 lg:mt-0">
           <Link
             href="/calculators"
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-xs font-bold text-white shadow-md transition hover:bg-indigo-500 sm:text-sm"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-3 text-xs font-bold text-[#0B192C] shadow-lg transition hover:bg-[#c5a028] sm:text-sm"
           >
             <Calculator className="h-4 w-4" />
             <span>Open Calculators</span>
@@ -33,7 +33,7 @@ export function SmartCalculatorsSection() {
           </Link>
           <Link
             href="/agent/properties/new"
-            className="inline-flex items-center rounded-xl border border-slate-600 bg-slate-800/70 px-5 py-3 text-xs font-bold text-white transition hover:bg-slate-700 sm:text-sm"
+            className="inline-flex items-center rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-xs font-semibold text-white transition hover:bg-white/20 sm:text-sm"
           >
             Post Property FREE
           </Link>

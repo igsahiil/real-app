@@ -71,11 +71,15 @@ export function HomePropertiesSection() {
   }, [fetchProperties]);
 
   return (
-    <section className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section className="border-y border-slate-200/80 bg-slate-100/80 py-14 dark:border-slate-800 dark:bg-slate-900/40">
+      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       {/* Header matching Image 3 */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#1A7A3A] dark:text-emerald-400">
+            Handpicked &amp; Verified
+          </span>
+          <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white md:text-3xl">
             Featured Projects &amp; Newly Added
           </h2>
           <p className="mt-1 text-sm text-slate-500">
@@ -94,7 +98,7 @@ export function HomePropertiesSection() {
                   onClick={() => setFeatureTab(tab.id)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-950'
+                      ? 'bg-[#0B192C] text-white shadow-sm dark:bg-white dark:text-zinc-950'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                   }`}
                 >
@@ -106,7 +110,7 @@ export function HomePropertiesSection() {
 
           <Link
             href="/properties"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-zinc-900 transition hover:underline dark:text-white"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-[#1A7A3A] transition hover:underline dark:text-emerald-400"
           >
             View all <ArrowRight className="h-4 w-4" />
           </Link>
@@ -124,7 +128,7 @@ export function HomePropertiesSection() {
               onClick={() => setCategory(tab.id)}
               className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                 active
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-[#1A7A3A] text-white shadow-sm'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
             >
@@ -181,6 +185,7 @@ export function HomePropertiesSection() {
           )}
         </>
       )}
+      </div>
     </section>
   );
 }

@@ -12,6 +12,27 @@ export default {
       colors: {
         background: "var(--background)",
         foreground: "var(--foreground)",
+        brand: {
+          navy: '#0B192C',
+          slate: '#1E293B',
+          forest: '#1A7A3A',
+          emerald: '#059669',
+          gold: '#D4AF37',
+          earth: '#8B5A2B',
+        },
+        indigo: {
+          50: '#ECFDF5',
+          100: '#D1FAE5',
+          200: '#A7F3D0',
+          300: '#6EE7B7',
+          400: '#34D399',
+          500: '#059669',
+          600: '#1A7A3A',
+          700: '#166534',
+          800: '#14532D',
+          900: '#0B192C',
+          950: '#061220',
+        },
         gold: {
           50: '#FDFBF7',
           100: '#FAF2D6',

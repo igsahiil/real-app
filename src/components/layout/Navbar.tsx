@@ -65,7 +65,7 @@ export function Navbar() {
               href="/"
               className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-[13px] font-medium transition ${
                 pathname === '/'
-                  ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                  ? 'bg-emerald-50 font-semibold text-[#1A7A3A] dark:bg-emerald-500/15 dark:text-emerald-300'
                   : 'text-slate-600 hover:text-black dark:text-slate-300 dark:hover:text-white'
               }`}
             >
@@ -102,10 +102,23 @@ export function Navbar() {
               Builders
             </Link>
             <Link
+              href="/legal-help"
+              className={`inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium transition ${
+                pathname === '/legal-help'
+                  ? 'font-semibold text-[#1A7A3A] dark:text-emerald-400'
+                  : 'text-slate-600 hover:text-black dark:text-slate-300 dark:hover:text-white'
+              }`}
+            >
+              <span>Legal Help</span>
+              <span className="rounded bg-[#0B192C] px-1.5 py-0.5 text-[9px] font-bold text-[#D4AF37]">
+                7/12
+              </span>
+            </Link>
+            <Link
               href="/calculators"
               className={`inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium transition ${
                 pathname === '/calculators'
-                  ? 'font-semibold text-indigo-600 dark:text-indigo-400'
+                  ? 'font-semibold text-[#1A7A3A] dark:text-emerald-400'
                   : 'text-slate-600 hover:text-black dark:text-slate-300 dark:hover:text-white'
               }`}
             >
@@ -122,10 +135,10 @@ export function Navbar() {
             <div className="hidden md:flex md:items-center md:gap-2">
               <Link
                 href="/agent/properties/new"
-                className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-black dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
+                className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1A7A3A] px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800"
               >
                 <span>Post Property</span>
-                <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-zinc-950">
+                <span className="rounded bg-[#D4AF37] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#0B192C]">
                   FREE
                 </span>
               </Link>

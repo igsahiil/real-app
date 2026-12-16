@@ -3,84 +3,87 @@ import { Mail, Phone, MapPin } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-      <div className="container mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+    <footer className="border-t border-slate-800 bg-[#0B192C] text-slate-300">
+      <div className="container mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand Col */}
           <div className="space-y-4">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-slate-300 bg-white shadow-sm dark:border-slate-700 dark:bg-black">
+              <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#D4AF37]/50 bg-white shadow-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo-light.png" alt="RV Group Ltd" className="h-full w-full object-cover dark:hidden" />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo-dark.png" alt="RV Group Ltd" className="hidden h-full w-full object-cover dark:block" />
+                <img src="/logo-light.png" alt="RV Group Ltd" className="h-full w-full object-cover" />
               </div>
               <div>
-                <span className="text-base font-black tracking-tight text-slate-900 dark:text-white">
-                  RV GROUP <span className="text-xs font-bold text-slate-500 dark:text-slate-400">LTD</span>
+                <span className="text-base font-black tracking-tight text-white">
+                  RV GROUP <span className="text-xs font-bold text-[#D4AF37]">LTD</span>
                 </span>
-                <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-[10px] font-semibold text-slate-400">
                   Your Partner in Property &amp; Justice
                 </p>
               </div>
             </Link>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Verified residential, commercial, and land properties across Gujarat and Mumbai.
+            <p className="text-xs leading-relaxed text-slate-400">
+              Verified residential, commercial, and land properties across Gujarat and India.
             </p>
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <MapPin className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
-              Ahmedabad &bull; Gandhinagar &bull; Vadodara &bull; Mumbai
+            <div className="flex items-center gap-2 text-xs text-[#D4AF37]">
+              <MapPin className="h-3.5 w-3.5" />
+              Ahmedabad &bull; Gandhinagar &bull; Vadodara &bull; Surat
             </div>
           </div>
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
-              Discover
+            <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+              Properties in Gujarat
             </h4>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <ul className="mt-4 space-y-2.5 text-xs">
               <li>
-                <Link href="/properties?listingType=sale" className="transition hover:text-black dark:hover:text-white">
+                <Link href="/properties?listingType=sale" className="transition hover:text-emerald-400">
                   Properties for Sale
                 </Link>
               </li>
               <li>
-                <Link href="/properties?listingType=rent" className="transition hover:text-black dark:hover:text-white">
+                <Link href="/properties?listingType=rent" className="transition hover:text-emerald-400">
                   Rental Properties
                 </Link>
               </li>
               <li>
-                <Link href="/properties?category=commercial" className="transition hover:text-black dark:hover:text-white">
+                <Link href="/properties?category=commercial" className="transition hover:text-emerald-400">
                   Commercial Hubs
                 </Link>
               </li>
               <li>
-                <Link href="/properties?category=plot_land" className="transition hover:text-black dark:hover:text-white">
-                  Investment Land
+                <Link href="/properties?category=plot_land" className="transition hover:text-emerald-400">
+                  NA Plots, Farms &amp; Land
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Agent & Partner */}
+          {/* Services & Tools */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
-              For Professionals
+            <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+              Quick Links
             </h4>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <ul className="mt-4 space-y-2.5 text-xs">
               <li>
-                <Link href="/register-agent" className="transition hover:text-black dark:hover:text-white">
-                  Join as Verified Agent
+                <Link href="/agent/properties/new" className="transition hover:text-emerald-400">
+                  Post Property FREE
                 </Link>
               </li>
               <li>
-                <Link href="/agent/properties/new" className="transition hover:text-black dark:hover:text-white">
-                  Submit Listing
+                <Link href="/legal-help" className="font-semibold text-[#D4AF37] transition hover:text-amber-300">
+                  6-Point Buyer&apos;s Legal Guide (7/12)
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="transition hover:text-black dark:hover:text-white">
-                  Agent Portal Login
+                <Link href="/calculators" className="transition hover:text-emerald-400">
+                  EMI &amp; Vigha Area Calculator
+                </Link>
+              </li>
+              <li>
+                <Link href="/register-agent" className="transition hover:text-emerald-400">
+                  Agent / Broker Registration
                 </Link>
               </li>
             </ul>
@@ -88,39 +91,39 @@ export function Footer() {
 
           {/* Contact */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
-              Support & Inquiries
+            <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+              Support &amp; Inquiries
             </h4>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <ul className="mt-4 space-y-2.5 text-xs text-slate-400">
               <li className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+                <Mail className="h-4 w-4 text-[#D4AF37]" />
                 <a
                   href="mailto:rvgroupltd01@gmail.com"
-                  className="transition hover:text-black dark:hover:text-white"
+                  className="transition hover:text-emerald-400"
                 >
                   rvgroupltd01@gmail.com
                 </a>
               </li>
               <li className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+                <Phone className="h-4 w-4 text-[#D4AF37]" />
                 <a
                   href="tel:+917211111553"
-                  className="transition hover:text-black dark:hover:text-white"
+                  className="transition hover:text-emerald-400"
                 >
                   +91 7211111553
                 </a>
               </li>
-              <li className="text-xs text-slate-400 pt-2">
+              <li className="border-t border-slate-800 pt-2 text-xs text-slate-400">
                 Mon - Sat: 9:00 AM - 7:00 PM IST
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between border-t border-slate-200 pt-6 text-xs text-slate-400 sm:flex-row dark:border-slate-800">
+        <div className="mt-10 flex flex-col items-center justify-between border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row">
           <p>© {new Date().getFullYear()} RV Group Ltd. All rights reserved.</p>
           <p className="mt-2 flex items-center gap-1 sm:mt-0">
-            Your Partner in Property &amp; Justice &bull; Fastify 5 &amp; Next.js App Router
+            PLOTS &bull; FARMS &bull; HOMES &bull; COMMERCIAL &bull; GujRERA &amp; AnyRoR Compliant
           </p>
         </div>
       </div>
