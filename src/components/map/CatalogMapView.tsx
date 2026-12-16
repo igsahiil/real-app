@@ -171,13 +171,12 @@ export function CatalogMapView({
               leaveTimeoutRef.current = null;
             }
             setHoveredProperty(prop);
-            onSelectProperty?.(prop);
           });
 
           poly.on('mouseout', () => {
             leaveTimeoutRef.current = setTimeout(() => {
               setHoveredProperty((cur) => (cur?._id === prop._id ? null : cur));
-            }, 400);
+            }, 250);
           });
 
           poly.on('click', () => {
@@ -229,14 +228,13 @@ export function CatalogMapView({
           }
           marker.setZIndexOffset(1000);
           setHoveredProperty(prop);
-          onSelectProperty?.(prop);
         });
 
         marker.on('mouseout', () => {
           marker.setZIndexOffset(0);
           leaveTimeoutRef.current = setTimeout(() => {
             setHoveredProperty((cur) => (cur?._id === prop._id ? null : cur));
-          }, 400);
+          }, 250);
         });
 
         marker.on('click', () => {
@@ -359,6 +357,7 @@ export function CatalogMapView({
           }}
           onMouseLeave={() => {
             setHoveredProperty(null);
+            onSelectProperty?.(null);
           }}
           className="absolute z-[1000] overflow-hidden rounded-2xl border border-slate-200 bg-white/95 p-3.5 shadow-2xl backdrop-blur transition-all duration-200 inset-x-3 bottom-24 sm:inset-auto sm:top-20 sm:left-1/2 sm:-translate-x-1/2 sm:w-[390px] dark:border-slate-700/80 dark:bg-[#1C2536]/95"
         >

@@ -230,8 +230,8 @@ export function HeroMapSection() {
               </div>
             </div>
 
-            {/* Centered Floating White Search Card */}
-            <div className="lg:pointer-events-auto mx-auto mt-7 w-full max-w-5xl lg:mt-10">
+            {/* Floating White Search Card (Left-aligned with Hero Copy) */}
+            <div className="lg:pointer-events-auto mt-7 w-full max-w-5xl lg:mt-9">
               <div className="rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
                 {/* Top Tabs */}
                 <div className="flex flex-wrap items-center gap-1 border-b border-slate-100 px-4 pt-2 sm:gap-4 sm:px-6">
@@ -381,9 +381,9 @@ export function HeroMapSection() {
           </div>
         </div>
 
-        {/* Bottom Stats Bar (Matches Screenshot Bottom Dock) */}
-        <div className="order-3 relative z-[900] lg:pointer-events-none px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-0">
-          <div className="lg:pointer-events-auto relative mx-auto max-w-5xl overflow-hidden rounded-2xl border border-white/10 bg-[#0D142B]/85 px-5 py-4 backdrop-blur-xl shadow-2xl">
+        {/* Bottom Stats Bar (Aligned with Hero Copy & Filter Card) */}
+        <div className="order-3 relative z-[900] lg:pointer-events-none container mx-auto max-w-7xl px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-0">
+          <div className="lg:pointer-events-auto relative max-w-5xl overflow-hidden rounded-2xl border border-white/10 bg-[#0D142B]/85 px-5 py-4 backdrop-blur-xl shadow-2xl">
             <div className="relative z-10 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-white/10">
               {[
                 {
