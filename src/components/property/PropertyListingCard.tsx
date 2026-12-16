@@ -13,6 +13,8 @@ interface PropertyListingCardProps {
 
 export function PropertyListingCard({ property }: PropertyListingCardProps) {
   const [showContactModal, setShowContactModal] = useState(false);
+  const featuredImageUrl =
+    property.images?.find((img) => img.isCover)?.url || property.images?.[0]?.url;
   const rateStr = formatRatePerUnit(property.details);
   const totalArea =
     (property.details?.totalArea as number | undefined) ||
@@ -60,10 +62,10 @@ export function PropertyListingCard({ property }: PropertyListingCardProps) {
         href={`/properties/${property.slug}`}
         className="relative block h-52 w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
       >
-        {property.images?.[0]?.url ? (
+        {featuredImageUrl ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
-            src={property.images[0].url}
+            src={featuredImageUrl}
             alt={property.title}
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
           />

@@ -1653,7 +1653,7 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
                           }`}
                         >
                           <Star className="h-2.5 w-2.5" />
-                          {img.isCover ? 'Cover' : 'Set Cover'}
+                          {img.isCover ? 'Featured' : 'Set Featured'}
                         </button>
                         <button
                           type="button"

@@ -6,6 +6,7 @@ import { Property, AgentProfile } from '@/types';
 import { InquiryForm } from '@/components/inquiry/InquiryForm';
 import { PropertyDetailMap } from '@/components/map/PropertyDetailMap';
 import { GovernmentRecordsCard } from '@/components/property/GovernmentRecordsCard';
+import { PropertyMediaSlider } from '@/components/property/PropertyMediaSlider';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -144,23 +145,12 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
         </div>
       </div>
 
-      {/* Photo Gallery Grid */}
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="relative h-80 overflow-hidden rounded-3xl bg-slate-100 sm:col-span-2 dark:bg-slate-800">
-          {property.images?.[0]?.url && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={property.images[0].url} alt={property.title} className="h-full w-full object-cover" />
-          )}
-        </div>
-        <div className="flex flex-col gap-4">
-          {property.images?.slice(1, 3).map((img, i) => (
-            <div key={i} className="h-[9.5rem] overflow-hidden rounded-2xl bg-slate-100 dark:bg-slate-800">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.url} alt={`${property.title} - ${i + 2}`} className="h-full w-full object-cover" />
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Interactive Media Slider (Featured Image, Photos & Video) */}
+      <PropertyMediaSlider
+        images={property.images || []}
+        videoUrl={property.videoUrl}
+        title={property.title}
+      />
 
       {/* Main Content Layout */}
       <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
