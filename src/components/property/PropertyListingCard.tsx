@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Property } from '@/types';
 import { formatPrice, formatRatePerUnit } from '@/lib/utils';
@@ -194,48 +195,51 @@ export function PropertyListingCard({ property }: PropertyListingCardProps) {
         </div>
       </div>
 
-      {/* Direct Lead Inquiry Modal */}
-      {showContactModal && (
-        <div
-          className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
-          onClick={() => setShowContactModal(false)}
-        >
+      {/* Direct Lead Inquiry Modal (Portaled to body to avoid card hover transform/overflow) */}
+      {showContactModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[2500] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+            onClick={() => setShowContactModal(false)}
           >
-            <button
-              type="button"
-              onClick={() => setShowContactModal(false)}
-              className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
-              aria-label="Close inquiry modal"
+            <div
+              className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+              onClick={(e) => e.stopPropagation()}
             >
-              <X className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowContactModal(false)}
+                className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                aria-label="Close inquiry modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
 
-            <div className="mb-4 pr-8">
-              <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#1A7A3A] dark:bg-emerald-950/60 dark:text-emerald-300">
-                {isGuestOrUser ? 'Official Admin Desk' : 'Verified Partner'}
-              </span>
-              <h3 className="mt-1.5 line-clamp-1 text-lg font-extrabold text-slate-900 dark:text-white">
-                {property.title}
-              </h3>
-              <p className="text-xs text-slate-500">
-                {property.location?.locality}, {property.location?.city} &bull;{' '}
-                <span className="font-bold text-[#1A7A3A] dark:text-emerald-400">
-                  {formatPrice(property.price)}
+              <div className="mb-4 pr-8">
+                <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#1A7A3A] dark:bg-emerald-950/60 dark:text-emerald-300">
+                  {isGuestOrUser ? 'Official Admin Desk' : 'Verified Partner'}
                 </span>
-              </p>
-            </div>
+                <h3 className="mt-1.5 line-clamp-1 text-lg font-extrabold text-slate-900 dark:text-white">
+                  {property.title}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {property.location?.locality}, {property.location?.city} &bull;{' '}
+                  <span className="font-bold text-[#1A7A3A] dark:text-emerald-400">
+                    {formatPrice(property.price)}
+                  </span>
+                </p>
+              </div>
 
-            <InquiryForm
-              propertyId={property._id}
-              propertyTitle={property.title}
-              recipientLabel={isGuestOrUser ? 'Admin' : 'Agent'}
-            />
-          </div>
-        </div>
-      )}
+              <InquiryForm
+                propertyId={property._id}
+                propertyTitle={property.title}
+                recipientLabel={isGuestOrUser ? 'Admin' : 'Agent'}
+              />
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
