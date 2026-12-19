@@ -34,6 +34,26 @@ export function HeroMapSection() {
   const [priceRange, setPriceRange] = useState<string>('');
   const [propertyType, setPropertyType] = useState<string>('');
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [liveStats, setLiveStats] = useState<{
+    totalProperties: number;
+    verifiedPartners: number;
+    citiesCovered: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/api/v1/properties/stats')
+      .then((res) => {
+        if (active && res.data?.data) {
+          setLiveStats(res.data.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -388,23 +408,23 @@ export function HeroMapSection() {
               {[
                 {
                   icon: Building2,
-                  value: '10,000+',
+                  value: liveStats ? String(liveStats.totalProperties) : '—',
                   label: 'Properties Listed',
                 },
                 {
                   icon: CheckCircle2,
                   value: '100%',
-                  label: 'Verified Properties',
+                  label: 'Admin Screened',
                 },
                 {
                   icon: Users,
-                  value: '5,000+',
-                  label: 'Happy Customers',
+                  value: liveStats ? String(liveStats.verifiedPartners) : '—',
+                  label: 'Verified Partners',
                 },
                 {
                   icon: BarChart3,
-                  value: '15+',
-                  label: 'Areas Covered',
+                  value: liveStats ? String(liveStats.citiesCovered) : '—',
+                  label: 'Cities Covered',
                 },
               ].map((stat, idx) => {
                 const Icon = stat.icon;

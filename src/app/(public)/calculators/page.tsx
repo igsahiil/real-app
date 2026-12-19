@@ -5,18 +5,52 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Calculator, ArrowLeftRight, ArrowLeft, PlusCircle } from 'lucide-react';
 
-type AreaUnitKey = 'vigha' | 'sq_yard' | 'sq_feet' | 'acre' | 'guntha';
+type AreaUnitKey =
+  | 'vigha'
+  | 'guntha'
+  | 'acre'
+  | 'hectare'
+  | 'sq_meter'
+  | 'sq_yard'
+  | 'sq_feet';
 
 const AREA_UNITS_CONFIG: Record<
   AreaUnitKey,
-  { label: string; sqFtFactor: number }
+  { label: string; shortLabel: string; sqYardFactor: number }
 > = {
-  vigha: { label: 'Vigha (Gujarat Standard)', sqFtFactor: 17424 },
-  sq_yard: { label: 'Sq. Yard (Vaar)', sqFtFactor: 9 },
-  sq_feet: { label: 'Sq. Feet', sqFtFactor: 1 },
-  acre: { label: 'Acre', sqFtFactor: 43560 },
-  guntha: { label: 'Guntha', sqFtFactor: 1089 },
+  vigha: { label: 'Vigha (Bigha)', shortLabel: 'Vigha (Bigha)', sqYardFactor: 2844 },
+  guntha: { label: 'Guntha', shortLabel: 'Guntha', sqYardFactor: 121 },
+  acre: { label: 'Acre', shortLabel: 'Acre', sqYardFactor: 4840 },
+  hectare: { label: 'Hectare', shortLabel: 'Hectare', sqYardFactor: 11960 },
+  sq_meter: { label: 'Square Meter', shortLabel: 'Sq. Meter', sqYardFactor: 1.196 },
+  sq_yard: { label: 'Square Yard', shortLabel: 'Sq. Yard', sqYardFactor: 1 },
+  sq_feet: { label: 'Square Feet', shortLabel: 'Sq. Feet', sqYardFactor: 1 / 9 },
 };
+
+// Exact user-defined conversion ratios for Land Measurement Units
+const DIRECT_RATIOS: Partial<Record<AreaUnitKey, Partial<Record<AreaUnitKey, number>>>> = {
+  vigha: { guntha: 23.78, sq_meter: 2378, sq_yard: 2844 },
+  guntha: { sq_yard: 121 },
+  acre: { guntha: 40, vigha: 1.702, sq_yard: 4840 },
+  sq_meter: { sq_yard: 1.196 },
+  sq_yard: { sq_feet: 9 },
+  hectare: { acre: 2.47, sq_meter: 10000, vigha: 4.21 },
+};
+
+const LAND_MEASUREMENT_REFERENCE = [
+  '1 Vigha (Bigha) = 23.78 Guntha',
+  '1 Vigha = 2,378 Square Meters',
+  '1 Vigha = 2,844 Square Yards',
+  '1 Guntha = 121 Square Yards',
+  '1 Acre = 40 Guntha',
+  '1 Acre = 1.702 Vigha',
+  '1 Acre = 4,840 Square Yards',
+  '1 Square Meter = 1.196 Square Yards',
+  '1 Square Yard = 9 Square Feet',
+  '1 Hectare = 2.47 Acres',
+  '1 Hectare = 10,000 Square Meters',
+  '1 Hectare = 4.21 Vigha',
+];
 
 function formatNumber(val: number, maxDecimals = 3): string {
   if (!Number.isFinite(val) || val === 0) return '0';
@@ -42,7 +76,7 @@ function CalculatorsContent() {
 
   // Land & Area Converter State
   const [inputValue, setInputValue] = useState<string>('1');
-  const [selectedUnit, setSelectedUnit] = useState<AreaUnitKey>('guntha');
+  const [selectedUnit, setSelectedUnit] = useState<AreaUnitKey>('vigha');
 
   const { monthlyEmi, totalInterest } = useMemo(() => {
     const P = loanAmount;
@@ -60,17 +94,24 @@ function CalculatorsContent() {
 
   const convertedValues = useMemo(() => {
     const numeric = parseFloat(inputValue);
-    const baseSqFt =
-      Number.isFinite(numeric) && numeric >= 0
-        ? numeric * AREA_UNITS_CONFIG[selectedUnit].sqFtFactor
-        : 0;
+    const val = Number.isFinite(numeric) && numeric >= 0 ? numeric : 0;
+    const baseSqYards = val * AREA_UNITS_CONFIG[selectedUnit].sqYardFactor;
+
+    const calc = (target: AreaUnitKey): number => {
+      if (target === selectedUnit) return val;
+      const direct = DIRECT_RATIOS[selectedUnit]?.[target];
+      if (direct !== undefined) return val * direct;
+      return baseSqYards / AREA_UNITS_CONFIG[target].sqYardFactor;
+    };
 
     return {
-      sq_feet: baseSqFt / AREA_UNITS_CONFIG.sq_feet.sqFtFactor,
-      sq_yard: baseSqFt / AREA_UNITS_CONFIG.sq_yard.sqFtFactor,
-      acre: baseSqFt / AREA_UNITS_CONFIG.acre.sqFtFactor,
-      guntha: baseSqFt / AREA_UNITS_CONFIG.guntha.sqFtFactor,
-      vigha: baseSqFt / AREA_UNITS_CONFIG.vigha.sqFtFactor,
+      vigha: calc('vigha'),
+      guntha: calc('guntha'),
+      acre: calc('acre'),
+      hectare: calc('hectare'),
+      sq_meter: calc('sq_meter'),
+      sq_yard: calc('sq_yard'),
+      sq_feet: calc('sq_feet'),
     };
   }, [inputValue, selectedUnit]);
 
@@ -207,7 +248,7 @@ function CalculatorsContent() {
           </div>
         </div>
 
-        {/* Gujarat Land & Area Converter */}
+        {/* Land Measurement Units Converter */}
         <div
           id="converter"
           className={`rounded-3xl border bg-white p-6 shadow-sm dark:bg-slate-900 sm:p-7 ${
@@ -219,10 +260,10 @@ function CalculatorsContent() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                Gujarat Land &amp; Area Converter
+                Land Measurement Units
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Convert between Sq. Feet, Sq. Yard (Vaar), Gujarat Vigha, Guntha &amp; Acre
+                Convert between Vigha (Bigha), Guntha, Acre, Hectare, Sq. Meter, Sq. Yard &amp; Sq. Feet
               </p>
             </div>
             <ArrowLeftRight className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-400" />
@@ -263,41 +304,50 @@ function CalculatorsContent() {
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
-              <span className="block text-[11px] font-medium text-slate-500">Sq. Feet</span>
-              <span className="mt-1 block text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
-                {formatNumber(convertedValues.sq_feet)}
-              </span>
-            </div>
+            {(Object.keys(AREA_UNITS_CONFIG) as AreaUnitKey[]).map((key) => (
+              <div
+                key={key}
+                className={`rounded-2xl border p-3.5 ${
+                  key === 'vigha'
+                    ? 'border-indigo-100 bg-indigo-50/70 dark:border-indigo-900/50 dark:bg-indigo-950/30'
+                    : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60'
+                }`}
+              >
+                <span
+                  className={`block text-[11px] font-medium ${
+                    key === 'vigha'
+                      ? 'text-indigo-700 dark:text-indigo-300'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  {AREA_UNITS_CONFIG[key].shortLabel}
+                </span>
+                <span
+                  className={`mt-1 block text-base font-extrabold tabular-nums ${
+                    key === 'vigha'
+                      ? 'text-indigo-700 dark:text-indigo-300'
+                      : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  {formatNumber(convertedValues[key])}
+                </span>
+              </div>
+            ))}
+          </div>
 
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
-              <span className="block text-[11px] font-medium text-slate-500">Sq. Yard (Vaar)</span>
-              <span className="mt-1 block text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
-                {formatNumber(convertedValues.sq_yard)}
-              </span>
-            </div>
-
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
-              <span className="block text-[11px] font-medium text-slate-500">Acre</span>
-              <span className="mt-1 block text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
-                {formatNumber(convertedValues.acre)}
-              </span>
-            </div>
-
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
-              <span className="block text-[11px] font-medium text-slate-500">Guntha</span>
-              <span className="mt-1 block text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
-                {formatNumber(convertedValues.guntha)}
-              </span>
-            </div>
-
-            <div className="col-span-2 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3.5 dark:border-indigo-900/50 dark:bg-indigo-950/30">
-              <span className="block text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
-                Vigha (Gujarat Standard &middot; 16 Guntha)
-              </span>
-              <span className="mt-1 block text-base font-extrabold tabular-nums text-indigo-700 dark:text-indigo-300">
-                {formatNumber(convertedValues.vigha)}
-              </span>
+          <div className="mt-5 rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              Land Measurement Units
+            </h3>
+            <div className="mt-2.5 grid grid-cols-1 gap-1.5 text-[11px] text-slate-600 sm:grid-cols-2 dark:text-slate-400">
+              {LAND_MEASUREMENT_REFERENCE.map((item, idx) => (
+                <div key={item}>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {idx + 1}.
+                  </span>{' '}
+                  {item}
+                </div>
+              ))}
             </div>
           </div>
         </div>
