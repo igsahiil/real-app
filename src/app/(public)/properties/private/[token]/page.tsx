@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { MapPin, Bed, Bath, Maximize, ShieldCheck, Check, Building, Lock, AlertTriangle, ArrowLeft, Video, FileText, ExternalLink } from 'lucide-react';
+import { MapPin, ShieldCheck, Check, Lock, AlertTriangle, ArrowLeft, Video, FileText, ExternalLink } from 'lucide-react';
 import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import { Property, AgentProfile } from '@/types';
 import { InquiryForm } from '@/components/inquiry/InquiryForm';
 import { PropertyDetailMap } from '@/components/map/PropertyDetailMap';
 import { GovernmentRecordsCard } from '@/components/property/GovernmentRecordsCard';
+import { PropertyMediaSlider } from '@/components/property/PropertyMediaSlider';
+import { PropertyKeySpecsCard } from '@/components/property/PropertyKeySpecsCard';
 
 interface PageProps {
   params: Promise<{ token: string }>;
@@ -87,6 +89,13 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
       ? (property.agentId as { name?: string; email?: string; phone?: string; avatar?: string })
       : null;
 
+  const categoryLabel =
+    property.category === 'plot_land'
+      ? 'Plots & Land'
+      : property.category === 'commercial'
+      ? 'Commercial'
+      : 'Residential';
+
   return (
     <div className="container mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Exclusive Private Listing Badge Banner */}
@@ -115,7 +124,7 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
               For {property.listingType}
             </span>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              {property.category} &bull; {property.propertyType}
+              {categoryLabel} &bull; {property.propertyType}
             </span>
           </div>
 
@@ -149,64 +158,19 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      {/* Image Gallery */}
-      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-4 md:grid-rows-2">
-        {property.images && property.images.length > 0 ? (
-          <>
-            <div className="relative h-80 overflow-hidden rounded-2xl md:col-span-2 md:row-span-2 md:h-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={property.images[0].url}
-                alt={property.title}
-                className="h-full w-full object-cover transition duration-300 hover:scale-105"
-              />
-            </div>
-            {property.images.slice(1, 5).map((img, idx) => (
-              <div key={idx} className="relative h-44 overflow-hidden rounded-2xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={img.url}
-                  alt={`${property.title} - ${idx + 2}`}
-                  className="h-full w-full object-cover transition duration-300 hover:scale-105"
-                />
-              </div>
-            ))}
-          </>
-        ) : (
-          <div className="col-span-4 flex h-64 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
-            <Building className="h-12 w-12 text-slate-400" />
-          </div>
-        )}
-      </div>
+      {/* Interactive Media Slider (Featured Image, Photos & Video) */}
+      <PropertyMediaSlider
+        images={property.images || []}
+        videoUrl={property.videoUrl}
+        title={property.title}
+      />
 
       {/* Main Grid: Details + Sidebar */}
       <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-3">
         {/* Left Column: Details */}
         <div className="space-y-8 lg:col-span-2">
-          {/* Key Metrics */}
-          <div className="grid grid-cols-3 divide-x divide-slate-100 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-col items-center justify-center text-center">
-              <Bed className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
-              <span className="mt-2 text-base font-bold text-slate-900 dark:text-white">
-                {String(property.details?.bedrooms || property.features?.bedrooms || 'N/A')} Beds
-              </span>
-              <span className="text-xs text-slate-400">Bedrooms</span>
-            </div>
-            <div className="flex flex-col items-center justify-center text-center">
-              <Bath className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
-              <span className="mt-2 text-base font-bold text-slate-900 dark:text-white">
-                {String(property.details?.bathrooms || property.features?.bathrooms || 'N/A')} Baths
-              </span>
-              <span className="text-xs text-slate-400">Bathrooms</span>
-            </div>
-            <div className="flex flex-col items-center justify-center text-center">
-              <Maximize className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
-              <span className="mt-2 text-base font-bold text-slate-900 dark:text-white">
-                {String(property.details?.carpetArea || property.features?.carpetArea || property.details?.superBuiltUpArea || 'N/A')} sq.ft
-              </span>
-              <span className="text-xs text-slate-400">Carpet Area</span>
-            </div>
-          </div>
+          {/* Key Specs Card (Category-Specific) */}
+          <PropertyKeySpecsCard property={property} />
 
           {/* Description */}
           {property.description?.trim() && (
