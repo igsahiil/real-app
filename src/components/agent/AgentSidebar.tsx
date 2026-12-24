@@ -9,6 +9,7 @@ import {
   Building2,
   MessageSquare,
   UserCircle,
+  Calculator,
   PlusCircle,
   LogOut,
   ShieldCheck,
@@ -51,6 +52,13 @@ export function AgentSidebar() {
       icon: MessageSquare,
       active: pathname.startsWith('/agent/inquiries'),
       badge: newLeadsCount > 0 ? newLeadsCount : null,
+    },
+    {
+      label: 'Jantri & Advocate Bill',
+      href: '/agent/jantri-bill',
+      icon: Calculator,
+      active: pathname.startsWith('/agent/jantri-bill'),
+      badge: null as number | null,
     },
     {
       label: 'Account Details',
