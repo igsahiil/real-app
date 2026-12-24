@@ -9,9 +9,13 @@ import {
   ChevronDown,
   ChevronUp,
   FileSpreadsheet,
+  FileText,
   Loader2,
   Printer,
+  RotateCcw,
+  Save,
   Search,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
@@ -23,6 +27,7 @@ import {
   BillLang,
   BillType,
   COL,
+  DEED_TYPES,
   DISTRICTS,
   DistrictId,
   FOOT,
@@ -44,10 +49,44 @@ import {
 } from '@/lib/jantri-loader';
 import { XlsxCell, XlsxRow, buildJantriXlsxBlob } from '@/lib/jantri-xlsx';
 
-interface RegisterEntry {
-  key: string;
-  row: XlsxRow;
+interface SavedBillRecord {
+  billNo: string;
+  billDate: string;
+  billType: BillType;
+  lang: BillLang;
+  firmName: string;
+  firmAddr: string;
+  firmMob: string;
+  advance: number;
+  district: string;
+  taluka: string;
+  village: string;
+  survey: string;
+  docNo: string;
+  nondhNo: string;
+  vigat: string;
+  remarks: string;
+  seller: string;
+  buyer: string;
+  areaInput: string;
+  areaUnit: AreaUnitFactor;
+  areaSqm: number;
+  baseRate: string;
+  multiplier: string;
+  dealPrice: string;
+  stampPct: string;
+  regPct: string;
+  profFee: string;
+  otherCharges: string;
+  jantriValue: number;
+  taxableValue: number;
+  stampDuty: number;
+  regFee: number;
+  grandTotal: number;
+  netBalance: number;
 }
+
+const BILLS_STORAGE_KEY = 'tb_jantri_bills_v1';
 
 const REGISTER_HEAD: XlsxRow = [
   'DATE',
@@ -61,7 +100,7 @@ const REGISTER_HEAD: XlsxRow = [
   'AMOUNT',
 ];
 
-const inr = (n: number) => n.toLocaleString('en-IN');
+const inr = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-IN');
 
 function getTodayDateString(): string {
   const d = new Date();
@@ -72,8 +111,13 @@ export function JantriBillWorkspace() {
   const { user, agentProfile } = useAuth();
 
   // Active tab & toast
-  const [activeTab, setActiveTab] = useState<'search' | 'calc'>('search');
+  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'register'>('search');
   const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 4000);
+  }, []);
 
   // Search & Rates state
   const [district, setDistrict] = useState<DistrictId>('mh');
@@ -100,7 +144,7 @@ export function JantriBillWorkspace() {
   const [firmName, setFirmName] = useState('');
   const [firmAddr, setFirmAddr] = useState('');
   const [firmMob, setFirmMob] = useState('');
-  const [billNo, setBillNo] = useState('');
+  const [billNo, setBillNo] = useState(`TB-${new Date().getFullYear()}-001`);
   const [billDate, setBillDate] = useState(getTodayDateString);
   const [advance, setAdvance] = useState('');
 
@@ -128,18 +172,23 @@ export function JantriBillWorkspace() {
   const [billLang, setBillLang] = useState<BillLang>('gu');
   const [billType, setBillType] = useState<BillType>('temp');
 
-  // Excel register state
-  const [register, setRegister] = useState<RegisterEntry[]>([]);
-  const [excelMsg, setExcelMsg] = useState<string | null>(null);
+  // Saved Bill Register state
+  const [savedBills, setSavedBills] = useState<SavedBillRecord[]>([]);
+  const [registerSearch, setRegisterSearch] = useState('');
 
-  // Hydrate firm details from localStorage or logged-in vendor profile
+  // Hydrate firm details & saved bills from localStorage / vendor profile
   useEffect(() => {
     try {
       const savedName = localStorage.getItem('x_name');
       const savedAddr = localStorage.getItem('x_addr');
       const savedMob = localStorage.getItem('x_mob');
-      const savedReg = localStorage.getItem('register');
-      if (savedReg) setRegister(JSON.parse(savedReg));
+      const rawBills = localStorage.getItem(BILLS_STORAGE_KEY);
+      if (rawBills) {
+        const parsed = JSON.parse(rawBills) as SavedBillRecord[];
+        setSavedBills(parsed);
+        const nextNum = String(parsed.length + 1).padStart(3, '0');
+        setBillNo(`TB-${new Date().getFullYear()}-${nextNum}`);
+      }
 
       setFirmName(savedName || agentProfile?.agencyName || user?.name || '');
       setFirmAddr(savedAddr || agentProfile?.address || '');
@@ -151,7 +200,6 @@ export function JantriBillWorkspace() {
     }
   }, [user, agentProfile]);
 
-  // Persist firm details in localStorage when edited
   const handleFirmChange = (key: 'x_name' | 'x_addr' | 'x_mob', val: string) => {
     if (key === 'x_name') setFirmName(val);
     if (key === 'x_addr') setFirmAddr(val);
@@ -200,7 +248,6 @@ export function JantriBillWorkspace() {
     };
   }, [district]);
 
-  // Compute talukas
   const talukas = useMemo(() => {
     if (!dataset || mode === 'town') return [];
     const list = mode === 'agri' ? dataset.agri : dataset.na;
@@ -217,7 +264,6 @@ export function JantriBillWorkspace() {
     }
   }, [talukas, mode, selectedTaluka]);
 
-  // Compute villages / towns
   const villages = useMemo(() => {
     if (!dataset) return [] as { key: string; label: string }[];
     if (mode === 'town') {
@@ -246,10 +292,14 @@ export function JantriBillWorkspace() {
     [villages, selectedVillageKey]
   );
 
-  // Compute matching Jantri entries
   const searchResults = useMemo(() => {
     if (!dataset || !selectedVillageKey) {
-      return { rows: [] as { entry: unknown[]; matchType: string }[], totalInVillage: 0, gamtal: [] as number[], emptyNa: false };
+      return {
+        rows: [] as { entry: unknown[]; matchType: string }[],
+        totalInVillage: 0,
+        gamtal: [] as number[],
+        emptyNa: false,
+      };
     }
     const q = normalizeSurvey(surveyQuery);
     if (mode === 'town') {
@@ -287,6 +337,15 @@ export function JantriBillWorkspace() {
 
   const sqMetres = (parseFloat(area) || 0) * parseFloat(areaUnit);
 
+  const resetFinderFilters = () => {
+    setDistrict('mh');
+    setMode('agri');
+    setSurveyQuery('');
+    setRoadFilter('');
+    setLimit(50);
+    showToast('Search filters reset');
+  };
+
   const applyRateToCalculator = useCallback(
     (rate: number, label: string) => {
       if (!rate) return;
@@ -298,10 +357,9 @@ export function JantriBillWorkspace() {
       setPropVillage(currentVillageName);
       if (surveyQuery.trim()) setPropSurvey(surveyQuery.trim());
       setActiveTab('calc');
-      setToast(`Applied ₹${inr(rate)}/sq.m (${label}) for ${currentVillageName || distName}`);
-      setTimeout(() => setToast(null), 4500);
+      showToast(`Applied ₹${inr(rate)}/sq.m (${label}) for ${currentVillageName || distName}`);
     },
-    [district, mode, selectedTaluka, currentVillageName, surveyQuery]
+    [district, mode, selectedTaluka, currentVillageName, surveyQuery, showToast]
   );
 
   // Pre-fill from vendor's My Properties
@@ -317,11 +375,10 @@ export function JantriBillWorkspace() {
     const propArea = details.totalArea || details.plotArea || details.carpetArea || details.superBuiltUpArea;
     if (propArea) setArea(String(propArea));
     if (prop.price) setDealPrice(String(prop.price));
-    setToast(`Pre-filled details from "${prop.title}"`);
-    setTimeout(() => setToast(null), 3500);
+    showToast(`Pre-filled details from "${prop.title}"`);
   };
 
-  // Calculations for Bill & Excel
+  // Calculations for Live Summary, Bill Preview & Excel
   const calcResult = useMemo(() => {
     const n = (v: string) => Math.max(0, parseFloat(v) || 0);
     const mult = parseFloat(multiplier) || 1;
@@ -329,8 +386,9 @@ export function JantriBillWorkspace() {
     const L = LANG[billLang];
     const isFinal = billType === 'final';
 
+    const areaSqm = n(area) * unitFactor;
     const effectiveRate = Math.round(n(rateInput) * mult * 100) / 100;
-    const jantriValue = Math.round(n(area) * unitFactor * n(rateInput) * mult);
+    const jantriValue = Math.round(areaSqm * n(rateInput) * mult);
     const dealVal = Math.round(n(dealPrice));
     const baseAmount = Math.max(jantriValue, dealVal);
 
@@ -342,8 +400,8 @@ export function JantriBillWorkspace() {
 
     const hasBill = baseAmount > 0 || vk > 0 || ot > 0;
     const govItems = [
-      { label: `${L.duty} ${n(stampDutyPct)}%`, amount: duty },
-      { label: `${L.reg} ${n(regFeePct)}%`, amount: reg },
+      { label: `${L.duty} (${n(stampDutyPct)}%)`, amount: duty },
+      { label: `${L.reg} (${n(regFeePct)}%)`, amount: reg },
     ].filter((x) => x.amount > 0);
     const govSum = govItems.reduce((s, x) => s + x.amount, 0);
 
@@ -410,10 +468,15 @@ export function JantriBillWorkspace() {
       L,
       isFinal,
       hasBill,
+      areaSqm,
       effectiveRate,
       jantriValue,
       dealVal,
       baseAmount,
+      duty,
+      reg,
+      vk,
+      ot,
       govItems,
       govSum,
       profItems,
@@ -456,144 +519,285 @@ export function JantriBillWorkspace() {
     nondhNo,
   ]);
 
-  const handleDownloadExcel = () => {
-    if (!billNo.trim() || !buyer.trim()) {
-      setExcelMsg('Enter Bill No. and Buyer Name first (બિલ નં. અને ખરીદનારનું નામ લખો).');
+  const persistBills = (next: SavedBillRecord[]) => {
+    setSavedBills(next);
+    try {
+      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const handleSaveBillToRegister = () => {
+    const cleanNo = billNo.trim() || `TB-${new Date().getFullYear()}-${String(savedBills.length + 1).padStart(3, '0')}`;
+    const record: SavedBillRecord = {
+      billNo: cleanNo,
+      billDate,
+      billType,
+      lang: billLang,
+      firmName: firmName.trim(),
+      firmAddr: firmAddr.trim(),
+      firmMob: firmMob.trim(),
+      advance: calcResult.adv,
+      district: propDistrict.trim() || '-',
+      taluka: propTaluka.trim() || '-',
+      village: propVillage.trim() || '-',
+      survey: propSurvey.trim() || '-',
+      docNo: docNo.trim() || '-',
+      nondhNo: nondhNo.trim() || '-',
+      vigat: vigat.trim() || 'VECHAN',
+      remarks: remarks.trim() || 'YES',
+      seller: seller.trim() || '-',
+      buyer: buyer.trim() || '-',
+      areaInput: area,
+      areaUnit,
+      areaSqm: calcResult.areaSqm,
+      baseRate: rateInput,
+      multiplier,
+      dealPrice,
+      stampPct: stampDutyPct,
+      regPct: regFeePct,
+      profFee,
+      otherCharges,
+      jantriValue: calcResult.jantriValue,
+      taxableValue: calcResult.baseAmount,
+      stampDuty: calcResult.duty,
+      regFee: calcResult.reg,
+      grandTotal: calcResult.total,
+      netBalance: calcResult.balance,
+    };
+
+    const existingIdx = savedBills.findIndex((b) => b.billNo === cleanNo);
+    const next = [...savedBills];
+    if (existingIdx >= 0) {
+      next[existingIdx] = record;
+      showToast(`Updated Bill ${cleanNo} in Register`);
+    } else {
+      next.unshift(record);
+      showToast(`Saved Bill ${cleanNo} to Register`);
+    }
+    persistBills(next);
+  };
+
+  const handleLoadBillFromRegister = (b: SavedBillRecord) => {
+    setFirmName(b.firmName || '');
+    setFirmAddr(b.firmAddr || '');
+    setFirmMob(b.firmMob || '');
+    setBillNo(b.billNo || '');
+    setBillDate(b.billDate || getTodayDateString());
+    setAdvance(b.advance ? String(b.advance) : '');
+    setPropDistrict(b.district === '-' ? '' : b.district);
+    setPropTaluka(b.taluka === '-' ? '' : b.taluka);
+    setPropVillage(b.village === '-' ? '' : b.village);
+    setPropSurvey(b.survey === '-' ? '' : b.survey);
+    setDocNo(b.docNo === '-' ? '' : b.docNo);
+    setNondhNo(b.nondhNo === '-' ? '' : b.nondhNo);
+    setVigat(b.vigat || 'VECHAN');
+    setRemarks(b.remarks || 'YES');
+    setSeller(b.seller === '-' ? '' : b.seller);
+    setBuyer(b.buyer === '-' ? '' : b.buyer);
+    setArea(b.areaInput || '');
+    setAreaUnit(b.areaUnit || '1');
+    setRateInput(b.baseRate || '');
+    setMultiplier(b.multiplier || '2');
+    setDealPrice(b.dealPrice || '');
+    setStampDutyPct(b.stampPct || '4.9');
+    setRegFeePct(b.regPct || '1.2');
+    setProfFee(b.profFee || '');
+    setOtherCharges(b.otherCharges || '');
+    setBillLang(b.lang || 'gu');
+    setBillType(b.billType || 'temp');
+    setActiveTab('calc');
+    showToast(`Loaded Bill ${b.billNo} into Calculator`);
+  };
+
+  const handleDeleteBill = (no: string) => {
+    if (!confirm(`Delete Bill ${no} from register?`)) return;
+    persistBills(savedBills.filter((b) => b.billNo !== no));
+    showToast(`Deleted Bill ${no}`);
+  };
+
+  const handleClearRegister = () => {
+    if (savedBills.length === 0) return;
+    if (!confirm(`Remove all ${savedBills.length} saved bill(s) from the register?`)) return;
+    persistBills([]);
+    showToast('Bill Register cleared');
+  };
+
+  const handleShareWhatsApp = () => {
+    const msg = [
+      `*${firmName.trim() || calcResult.L.firm}*`,
+      `📄 *${calcResult.kind}* | No: ${billNo || '-'} | Date: ${calcResult.formattedDate || '-'}`,
+      `👤 Buyer: ${buyer || '-'} | Seller: ${seller || '-'}`,
+      `📍 Property: ${propVillage || '-'}, ${propTaluka || '-'}, ${propDistrict || '-'} (Survey: ${propSurvey || '-'})`,
+      `📐 Area: ${calcResult.areaSqm.toFixed(2)} Sq.m | Jantri Value: ₹${inr(calcResult.jantriValue)}`,
+      `-------------------`,
+      `• Stamp Duty (${stampDutyPct}%): ₹${inr(calcResult.duty)}`,
+      `• Reg. Fee (${regFeePct}%): ₹${inr(calcResult.reg)}`,
+      `• Professional Fee: ₹${inr(calcResult.vk)}`,
+      `• Other Charges: ₹${inr(calcResult.ot)}`,
+      `*Total Bill:* ₹${inr(calcResult.total)}`,
+      ...(calcResult.adv > 0 ? [`Less Advance: ₹${inr(calcResult.adv)}`] : []),
+      `💰 *Net Balance Payable: ₹${inr(calcResult.balance)}*`,
+    ].join('\n');
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDownloadXlsx = () => {
+    if (savedBills.length === 0) {
+      showToast('Save at least one bill to register before exporting');
       return;
     }
     const asCell = (t: string): XlsxCell => (/^[1-9]\d{0,14}$/.test(t) ? Number(t) : t);
-    const key = `${billNo.trim()}|${billDate.slice(0, 4)}`;
-    const entry: RegisterEntry = {
-      key,
-      row: [
-        billDate.split('-').reverse().join('-'),
-        propVillage.trim(),
-        asCell(propSurvey.trim()),
-        asCell(docNo.trim()),
-        asCell(nondhNo.trim()),
-        vigat.trim(),
-        remarks.trim(),
-        seller.trim(),
-        calcResult.total,
-      ],
-    };
-
-    const next = [...register];
-    const idx = next.findIndex((e) => e.key === key);
-    if (idx < 0) next.push(entry);
-    else next[idx] = entry;
-    setRegister(next);
-
-    let saved = false;
-    try {
-      localStorage.setItem('register', JSON.stringify(next));
-      saved = true;
-    } catch {
-      saved = false;
-    }
-
-    const blob = buildJantriXlsxBlob([REGISTER_HEAD, ...next.map((e) => e.row)], calcResult.billRows);
+    const rows: XlsxRow[] = savedBills.map((b) => [
+      b.billDate.split('-').reverse().join('-'),
+      b.village,
+      asCell(b.survey),
+      asCell(b.docNo),
+      asCell(b.nondhNo),
+      b.vigat,
+      b.remarks,
+      b.seller,
+      b.grandTotal,
+    ]);
+    const blob = buildJantriXlsxBlob([REGISTER_HEAD, ...rows], calcResult.billRows);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'final-bill-register.xlsx';
+    a.download = `bill-register-${getTodayDateString()}.xlsx`;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setExcelMsg(
-      `Excel downloaded with ${next.length} final bill(s).${saved ? '' : ' Browser storage unavailable.'}`
-    );
+    showToast(`Downloaded Excel (.xlsx) with ${savedBills.length} bill(s)`);
   };
 
-  const handleClearRegister = () => {
-    if (!confirm(`Remove all ${register.length} saved bill(s) from the Excel register?`)) return;
-    setRegister([]);
-    try {
-      localStorage.removeItem('register');
-    } catch {
-      // ignore
-    }
-    setExcelMsg('Excel register cleared.');
-  };
+  const filteredBills = useMemo(() => {
+    const q = registerSearch.trim().toLowerCase();
+    if (!q) return savedBills;
+    return savedBills.filter((b) =>
+      `${b.billNo} ${b.buyer} ${b.seller} ${b.village} ${b.survey} ${b.vigat}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [savedBills, registerSearch]);
 
   const inputCls =
-    'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-800';
+    'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-800';
   const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300';
 
   return (
     <div className="space-y-5">
-      {/* Print-only isolation rules so only the formal Advocate Bill prints */}
+      {/* Print-only isolation rules so only #jantri-formal-bill prints cleanly on A4 */}
       <style>{`
         @media print {
+          @page { size: A4 portrait; margin: 10mm; }
           body { background: #fff !important; }
           header, footer, aside, nav, .no-print { display: none !important; }
           main, .jantri-print-container { padding: 0 !important; margin: 0 !important; max-width: none !important; border: 0 !important; box-shadow: none !important; }
           #jantri-formal-bill {
-            border: 0 !important;
+            border: 1px solid #cbd5e1 !important;
             max-width: none !important;
-            padding: 0 !important;
+            padding: 14px !important;
             margin: 0 !important;
             box-shadow: none !important;
+            font-size: 12px !important;
           }
           #jantri-formal-bill tr, #jantri-formal-bill .sign-block { break-inside: avoid; }
         }
       `}</style>
 
-      {/* Top Toolbar & Segmented Tabs */}
-      <div className="no-print flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+      {/* Top Suite Header & 3-Tab Navigation */}
+      <div className="no-print flex flex-col gap-4 rounded-2xl border border-emerald-900/20 bg-slate-900 p-4 text-white shadow-md lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-            Gujarat Jantri &amp; Advocate Bill
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            ASR 2011 lookup (6 districts) · 2023 multiplier calculator · Gujarati &amp; English formal bill
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-lg font-extrabold tracking-tight text-white">
+              Gujarat Jantri &amp; Legal Billing Suite
+            </h1>
+            <span className="rounded-full border border-emerald-700/60 bg-emerald-900/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+              ASR 2011 / 2023
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-300">
+            ગુજરાત જંત્રી ભાવ શોધક, જમીન મૂલ્ય કેલ્ક્યુલેટર અને દસ્તાવેજ બિલ જનરેટર
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-800/80 p-1">
           <button
             type="button"
             onClick={() => setActiveTab('search')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
               activeTab === 'search'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
             }`}
           >
             <Search className="h-3.5 w-3.5" />
-            <span>Search &amp; Rates</span>
+            <span>1. Jantri Finder</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('calc')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
               activeTab === 'calc'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
             }`}
           >
             <Calculator className="h-3.5 w-3.5" />
-            <span>Calculator &amp; Bill</span>
+            <span>2. Calculator &amp; Bill</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('register')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              activeTab === 'register'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>3. Bill Register</span>
+            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+              {savedBills.length}
+            </span>
           </button>
         </div>
       </div>
 
       {/* Toast confirmation */}
       {toast && (
-        <div className="no-print flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+        <div className="no-print flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span>{toast}</span>
         </div>
       )}
 
-      {/* TAB 1: SEARCH & RATES */}
+      {/* TAB 1: JANTRI FINDER */}
       {activeTab === 'search' && (
         <div className="no-print space-y-5">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="mb-4 border-b border-slate-100 pb-2.5 text-sm font-bold text-slate-900 dark:border-slate-800 dark:text-white">
-              Search and Lookup (જંત્રી ભાવ શોધો)
-            </h2>
+            <div className="mb-4 flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                  <span className="inline-block h-5 w-1.5 rounded-full bg-emerald-600" />
+                  Gujarat Jantri Rate Finder (ગુજરાત જંત્રી ભાવ શોધક)
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Search 2011 Base Jantri across 6 districts. Click any rate card to auto-fill the Calculator &amp; Bill.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={resetFinderFilters}
+                className="inline-flex items-center gap-1.5 self-start rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset</span>
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label className={labelCls}>District (જિલ્લો)</label>
@@ -660,7 +864,7 @@ export function JantriBillWorkspace() {
               </div>
 
               <div>
-                <label className={labelCls}>Survey number (સર્વે નં.)</label>
+                <label className={labelCls}>Survey / Block No. (સર્વે નં.)</label>
                 <input
                   className={inputCls}
                   value={surveyQuery}
@@ -695,7 +899,7 @@ export function JantriBillWorkspace() {
 
           {loadingData ? (
             <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-12 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-              <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+              <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
               <span>Loading Jantri dataset…</span>
             </div>
           ) : dataError ? (
@@ -704,7 +908,6 @@ export function JantriBillWorkspace() {
             </div>
           ) : (
             <>
-              {/* District / Village notices */}
               {district === 'ah' && (
                 <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -715,7 +918,6 @@ export function JantriBillWorkspace() {
                 </div>
               )}
 
-              {/* Gamtal quick cards for NA mode */}
               {mode === 'na' && searchResults.gamtal.length > 0 && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {searchResults.gamtal.map((rateVal, idx) => {
@@ -728,7 +930,7 @@ export function JantriBillWorkspace() {
                         key={idx}
                         type="button"
                         onClick={() => applyRateToCalculator(Number(rateVal), label)}
-                        className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-500 hover:ring-2 hover:ring-indigo-500/15 dark:border-slate-800 dark:bg-slate-900"
+                        className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-emerald-500 hover:ring-2 hover:ring-emerald-500/15 dark:border-slate-800 dark:bg-slate-900"
                       >
                         <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                           {label}
@@ -753,7 +955,6 @@ export function JantriBillWorkspace() {
                 </div>
               )}
 
-              {/* Count summary */}
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400" aria-live="polite">
                 {surveyQuery.trim()
                   ? searchResults.rows.length > 0
@@ -766,7 +967,6 @@ export function JantriBillWorkspace() {
                   : `${searchResults.totalInVillage} rate entries in ${currentVillageName}`}
               </p>
 
-              {/* Result Cards */}
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {searchResults.rows.slice(0, limit).map(({ entry, matchType }, idx) => {
                   const isTown = mode === 'town';
@@ -796,7 +996,7 @@ export function JantriBillWorkspace() {
                         </div>
                       )}
 
-                      <div className="inline-block rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                      <div className="inline-block rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                         {isTown ? `Zone ${entry[0]} · ${entry[3]}` : ROAD[Number(entry[2])] || ''}
                       </div>
 
@@ -830,7 +1030,7 @@ export function JantriBillWorkspace() {
                                 type="button"
                                 disabled={!townCols?.indices}
                                 onClick={() => townCols?.indices && applyRateToCalculator(numVal, colLabel)}
-                                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-indigo-500 disabled:cursor-default dark:border-slate-700 dark:bg-slate-800/70"
+                                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-emerald-500 disabled:cursor-default dark:border-slate-700 dark:bg-slate-800/70"
                               >
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400">{colLabel}</div>
                                 <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
@@ -853,7 +1053,7 @@ export function JantriBillWorkspace() {
                                 key={colIdx}
                                 type="button"
                                 onClick={() => applyRateToCalculator(tuple[1], colLabel)}
-                                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-indigo-500 dark:border-slate-700 dark:bg-slate-800/70"
+                                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800/70"
                               >
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400">{colLabel}</div>
                                 <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
@@ -879,7 +1079,7 @@ export function JantriBillWorkspace() {
                               type="button"
                               disabled={naFlag === 2}
                               onClick={() => naFlag !== 2 && applyRateToCalculator(naNum, naLabel)}
-                              className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-indigo-500 disabled:cursor-default dark:border-slate-700 dark:bg-slate-800/70"
+                              className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-emerald-500 disabled:cursor-default dark:border-slate-700 dark:bg-slate-800/70"
                             >
                               <div className="text-[11px] text-slate-500 dark:text-slate-400">{naLabel}</div>
                               <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
@@ -899,7 +1099,7 @@ export function JantriBillWorkspace() {
                         className="mt-3 text-xs text-slate-600 dark:text-slate-400"
                         open={!surveyQuery.trim() && surveyText.length < 200}
                       >
-                        <summary className="cursor-pointer font-semibold text-indigo-600 dark:text-indigo-400">
+                        <summary className="cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
                           સર્વે નંબર · Survey / plot numbers (page {pageNo})
                         </summary>
                         <div className="mt-1.5 max-h-32 overflow-auto break-words rounded-lg bg-slate-50 p-2 text-xs dark:bg-slate-800/60">
@@ -934,23 +1134,28 @@ export function JantriBillWorkspace() {
 
       {/* TAB 2: CALCULATOR & LIVE SPLIT-VIEW BILL */}
       {activeTab === 'calc' && (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
           {/* LEFT PANE: Collapsible Form Sections */}
           <div className="no-print space-y-4">
-            {/* Section 1: Land Value & Deed Calculator (Open by default) */}
+            {/* Section 1: Land Value & Deed Calculator */}
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <button
                 type="button"
                 onClick={() => setOpenCalcSection((v) => !v)}
                 className="flex w-full items-center justify-between px-5 py-4 text-left"
               >
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Land Value &amp; Deed Calculator (જમીન મૂલ્ય અને દસ્તાવેજ ખર્ચ)
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Area, Jantri rate, 2023 multiplier, stamp duty &amp; fees
-                  </p>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
+                    C
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Land Value &amp; Deed Calculator
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      જમીન મૂલ્ય અને દસ્તાવેજ ખર્ચ
+                    </p>
+                  </div>
                 </div>
                 {openCalcSection ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
               </button>
@@ -970,7 +1175,7 @@ export function JantriBillWorkspace() {
                       />
                     </div>
                     <div>
-                      <label className={labelCls}>Area unit</label>
+                      <label className={labelCls}>Area unit (એકમ)</label>
                       <select
                         className={inputCls}
                         value={areaUnit}
@@ -984,7 +1189,7 @@ export function JantriBillWorkspace() {
                       </select>
                     </div>
                     <div>
-                      <label className={labelCls}>Rate, ₹ per sq. m</label>
+                      <label className={labelCls}>Jantri Rate, ₹ per sq. m</label>
                       <input
                         type="number"
                         min="0"
@@ -995,7 +1200,7 @@ export function JantriBillWorkspace() {
                       />
                     </div>
                     <div>
-                      <label className={labelCls}>Multiply rate by</label>
+                      <label className={labelCls}>Multiply rate by (ગુણાંક)</label>
                       <select
                         className={inputCls}
                         value={multiplier}
@@ -1013,7 +1218,7 @@ export function JantriBillWorkspace() {
                   <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="sm:col-span-2">
-                        <label className={labelCls}>Agreed deal price ₹ (optional)</label>
+                        <label className={labelCls}>Agreed deal price ₹ (optional — uses higher of Jantri or Deal)</label>
                         <input
                           type="number"
                           min="0"
@@ -1023,30 +1228,73 @@ export function JantriBillWorkspace() {
                           onChange={(e) => setDealPrice(e.target.value)}
                         />
                       </div>
+
                       <div>
-                        <label className={labelCls}>Stamp duty %</label>
+                        <div className="mb-1 flex items-center justify-between gap-1">
+                          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            Stamp duty %
+                          </label>
+                          <div className="flex gap-1">
+                            {['4.9', '3.9'].map((pct) => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => setStampDutyPct(pct)}
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                                  stampDutyPct === pct
+                                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                                    : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                }`}
+                              >
+                                {pct}%
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                         <input
                           type="number"
                           min="0"
-                          step="any"
+                          step="0.1"
                           className={inputCls}
                           value={stampDutyPct}
                           onChange={(e) => setStampDutyPct(e.target.value)}
                         />
                       </div>
+
                       <div>
-                        <label className={labelCls}>Registration fee %</label>
+                        <div className="mb-1 flex items-center justify-between gap-1">
+                          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            Reg. fee %
+                          </label>
+                          <div className="flex gap-1">
+                            {['1.2', '1.0', '0'].map((pct) => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => setRegFeePct(pct)}
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                                  regFeePct === pct
+                                    ? 'border-amber-600 bg-amber-500 text-white'
+                                    : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                }`}
+                              >
+                                {pct}%
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                         <input
                           type="number"
                           min="0"
-                          step="any"
+                          step="0.1"
                           className={inputCls}
                           value={regFeePct}
                           onChange={(e) => setRegFeePct(e.target.value)}
                         />
                       </div>
+
                       <div>
-                        <label className={labelCls}>Professional fee ₹</label>
+                        <label className={labelCls}>Professional / Advocate fee ₹</label>
                         <input
                           type="number"
                           min="0"
@@ -1073,20 +1321,25 @@ export function JantriBillWorkspace() {
               )}
             </div>
 
-            {/* Section 2: Property & Party Details (with Pre-fill from My Properties) */}
+            {/* Section 2: Property & Party Details */}
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <button
                 type="button"
                 onClick={() => setOpenPropertySection((v) => !v)}
                 className="flex w-full items-center justify-between px-5 py-4 text-left"
               >
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Property &amp; Party Details (મિલકત અને પક્ષકાર)
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Survey no., document/nondh no., buyer &amp; seller
-                  </p>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
+                    B
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Property &amp; Party Details
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      મિલકત અને પક્ષકારની વિગત
+                    </p>
+                  </div>
                 </div>
                 {openPropertySection ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
               </button>
@@ -1094,8 +1347,8 @@ export function JantriBillWorkspace() {
               {openPropertySection && (
                 <div className="space-y-4 border-t border-slate-100 p-5 dark:border-slate-800">
                   {myProperties.length > 0 && (
-                    <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/60 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
-                      <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-indigo-800 dark:text-indigo-300">
+                    <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                      <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-300">
                         <Building2 className="h-3.5 w-3.5" />
                         <span>Pre-fill from My Properties</span>
                       </label>
@@ -1140,15 +1393,18 @@ export function JantriBillWorkspace() {
                       <input className={inputCls} value={nondhNo} onChange={(e) => setNondhNo(e.target.value)} />
                     </div>
                     <div>
-                      <label className={labelCls}>Vigat (વિગત)</label>
+                      <label className={labelCls}>Vigat / Deed Type (વિગત)</label>
                       <input className={inputCls} list="vil" value={vigat} onChange={(e) => setVigat(e.target.value)} />
                       <datalist id="vil">
-                        <option value="VECHAN" />
-                        <option value="VARSHAI" />
+                        {DEED_TYPES.map((d) => (
+                          <option key={d.value} value={d.value}>
+                            {d.label}
+                          </option>
+                        ))}
                       </datalist>
                     </div>
                     <div>
-                      <label className={labelCls}>Remarks</label>
+                      <label className={labelCls}>Remarks (શેરો)</label>
                       <input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
                     </div>
                     <div>
@@ -1171,13 +1427,18 @@ export function JantriBillWorkspace() {
                 onClick={() => setOpenFirmSection((v) => !v)}
                 className="flex w-full items-center justify-between px-5 py-4 text-left"
               >
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Firm &amp; Bill Details (પેઢી અને બિલ)
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {firmName ? `${firmName}${billNo ? ` · Bill #${billNo}` : ''}` : 'Auto-filled from vendor profile'}
-                  </p>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
+                    A
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Firm &amp; Bill Details (પેઢી અને બિલ)
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {firmName ? `${firmName} · ${billNo}` : 'Auto-filled from vendor profile'}
+                    </p>
+                  </div>
                 </div>
                 {openFirmSection ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
               </button>
@@ -1239,7 +1500,7 @@ export function JantriBillWorkspace() {
             {/* Section 4: Bill Options */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">
-                Bill Options (બિલ વિકલ્પ)
+                Bill Options (બિલ સેટિંગ્સ)
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
@@ -1249,7 +1510,7 @@ export function JantriBillWorkspace() {
                     value={billLang}
                     onChange={(e) => setBillLang(e.target.value as BillLang)}
                   >
-                    <option value="gu">ગુજરાતી</option>
+                    <option value="gu">ગુજરાતી (Gujarati)</option>
                     <option value="en">English</option>
                   </select>
                 </div>
@@ -1268,66 +1529,90 @@ export function JantriBillWorkspace() {
             </div>
           </div>
 
-          {/* RIGHT PANE: Sticky Live Bill Preview & Toolbar */}
+          {/* RIGHT PANE: Sticky Live Valuation Summary + Formal Bill Preview */}
           <div className="space-y-4 lg:sticky lg:top-24">
-            {/* Toolbar */}
-            <div className="no-print rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Total Payable
-                  </div>
-                  <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400">
-                    {calcResult.hasBill ? `₹${inr(calcResult.total)}` : '—'}
-                  </div>
+            {/* Live Valuation & Bill Summary Card */}
+            <div className="no-print rounded-2xl border border-slate-800 bg-slate-900 p-4 text-white shadow-md sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                  Live Valuation &amp; Bill Summary
+                </span>
+                <span className="rounded-full bg-emerald-900/90 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
+                  {calcResult.areaSqm.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Sq.m
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+                <div className="rounded-xl bg-slate-800/80 p-2.5">
+                  <div className="text-[11px] text-slate-400">Jantri Value</div>
+                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.jantriValue)}</div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!calcResult.hasBill}
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    <span>Print / PDF</span>
-                  </button>
-
-                  {calcResult.hasBill && calcResult.isFinal && (
-                    <button
-                      type="button"
-                      onClick={handleDownloadExcel}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5" />
-                      <span>Excel ({register.length})</span>
-                    </button>
-                  )}
-
-                  {register.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleClearRegister}
-                      title="Clear Excel register"
-                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Clear ({register.length})</span>
-                    </button>
-                  )}
+                <div className="rounded-xl bg-slate-800/80 p-2.5">
+                  <div className="text-[11px] text-slate-400">Taxable Value</div>
+                  <div className="mt-0.5 text-sm font-bold text-emerald-300">₹{inr(calcResult.baseAmount)}</div>
+                </div>
+                <div className="rounded-xl bg-slate-800/80 p-2.5">
+                  <div className="text-[11px] text-slate-400">Stamp Duty</div>
+                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.duty)}</div>
+                </div>
+                <div className="rounded-xl bg-slate-800/80 p-2.5">
+                  <div className="text-[11px] text-slate-400">Reg. Fee</div>
+                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.reg)}</div>
                 </div>
               </div>
 
-              {excelMsg && (
-                <p className="mt-2.5 text-xs font-medium text-indigo-600 dark:text-indigo-400" aria-live="polite">
-                  {excelMsg}
-                </p>
-              )}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-700/80 pt-3">
+                <div className="text-xs">
+                  <span className="text-slate-400">Total Bill:</span>
+                  <span className="ml-1 font-bold text-white">₹{inr(calcResult.total)}</span>
+                  <span className="ml-3 text-slate-400">Advance:</span>
+                  <span className="ml-1 font-semibold text-emerald-300">₹{inr(calcResult.adv)}</span>
+                </div>
+                <div className="text-right">
+                  <span className="block text-[11px] text-amber-300">
+                    {calcResult.adv > calcResult.total ? 'Refundable' : 'Net Balance Payable'}
+                  </span>
+                  <span className="text-lg font-extrabold text-amber-400">
+                    {calcResult.hasBill ? `₹${inr(calcResult.balance)}` : '₹0'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Toolbar */}
+            <div className="no-print flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!calcResult.hasBill}
+                onClick={handleSaveBillToRegister}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>Save to Register</span>
+              </button>
+              <button
+                type="button"
+                disabled={!calcResult.hasBill}
+                onClick={() => window.print()}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>Print / PDF</span>
+              </button>
+              <button
+                type="button"
+                disabled={!calcResult.hasBill}
+                onClick={handleShareWhatsApp}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-green-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>WhatsApp</span>
+              </button>
             </div>
 
             {/* Formal White-Paper Bill Preview */}
             {!calcResult.hasBill ? (
-              <div className="no-print flex min-h-[320px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 p-8 text-center dark:border-slate-700 dark:bg-slate-900/50">
+              <div className="no-print flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 p-8 text-center dark:border-slate-700 dark:bg-slate-900/50">
                 <Calculator className="h-8 w-8 text-slate-400" />
                 <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
                   Live Bill Preview
@@ -1340,32 +1625,34 @@ export function JantriBillWorkspace() {
               <div
                 id="jantri-formal-bill"
                 lang={billLang}
-                style={{ fontFamily: 'Georgia, "Noto Serif Gujarati", serif' }}
-                className="rounded-xl border border-slate-900 bg-white p-6 text-sm text-slate-900 shadow-sm sm:p-8"
+                style={{ fontFamily: 'Georgia, "Noto Sans Gujarati", serif' }}
+                className="rounded-2xl border border-slate-300 bg-white p-6 text-sm text-slate-900 shadow-md sm:p-8"
               >
-                <div className="border-b-4 border-double border-slate-900 pb-3 text-center">
-                  <h3 className="text-xl font-bold">{firmName.trim() || calcResult.L.firm}</h3>
-                  {firmAddr.trim() && <div className="mt-0.5 text-xs">{firmAddr.trim()}</div>}
+                <div className="border-b-4 border-double border-emerald-900 pb-3 text-center">
+                  <h3 className="text-xl font-bold text-slate-900">{firmName.trim() || calcResult.L.firm}</h3>
+                  {firmAddr.trim() && <div className="mt-0.5 text-xs text-slate-700">{firmAddr.trim()}</div>}
                   {firmMob.trim() && (
-                    <div className="mt-0.5 text-xs">
+                    <div className="mt-0.5 text-xs text-slate-700">
                       {calcResult.L.mob}: {firmMob.trim()}
                     </div>
                   )}
                 </div>
 
-                <h4 className="my-3.5 text-center text-base font-bold underline">{calcResult.kind}</h4>
+                <h4 className="my-3.5 text-center text-base font-bold text-emerald-950 underline">
+                  {calcResult.kind}
+                </h4>
 
                 <div className="flex flex-wrap justify-between gap-2 text-xs">
                   <div>
-                    {calcResult.L.no} {billNo.trim() || '______'}
+                    <span className="font-semibold">{calcResult.L.no}</span> {billNo.trim() || '______'}
                   </div>
                   <div>
-                    {calcResult.L.date}: {calcResult.formattedDate || '______'}
+                    <span className="font-semibold">{calcResult.L.date}:</span> {calcResult.formattedDate || '______'}
                   </div>
                 </div>
 
                 <p className="mt-2 text-xs">
-                  {calcResult.L.to}: {buyer.trim() || '______________________'}
+                  <span className="font-semibold">{calcResult.L.to}:</span> {buyer.trim() || '______________________'}
                 </p>
 
                 {(docNo.trim() || nondhNo.trim()) && (
@@ -1400,7 +1687,7 @@ export function JantriBillWorkspace() {
 
                 <table className="my-3 w-full border-collapse text-xs">
                   <thead>
-                    <tr>
+                    <tr className="bg-slate-50">
                       <th className="border border-slate-900 px-2 py-1.5 text-left">{calcResult.L.sr}</th>
                       <th className="border border-slate-900 px-2 py-1.5 text-left">{calcResult.L.part}</th>
                       <th className="border border-slate-900 px-2 py-1.5 text-right">{calcResult.L.amt}</th>
@@ -1463,7 +1750,7 @@ export function JantriBillWorkspace() {
                             </>
                           )}
 
-                          <tr className="font-bold">
+                          <tr className="bg-slate-50 font-bold">
                             <td className="border border-slate-900 px-2 py-1.5" />
                             <td className="border border-slate-900 px-2 py-1.5">{calcResult.L.total}</td>
                             <td className="border border-slate-900 px-2 py-1.5 text-right whitespace-nowrap">
@@ -1475,12 +1762,12 @@ export function JantriBillWorkspace() {
                             <>
                               <tr>
                                 <td className="border border-slate-900 px-2 py-1.5" />
-                                <td className="border border-slate-900 px-2 py-1.5">{calcResult.L.adv}</td>
-                                <td className="border border-slate-900 px-2 py-1.5 text-right whitespace-nowrap">
+                                <td className="border border-slate-900 px-2 py-1.5 text-emerald-800">{calcResult.L.adv}</td>
+                                <td className="border border-slate-900 px-2 py-1.5 text-right text-emerald-800 whitespace-nowrap">
                                   {inr(calcResult.adv)}
                                 </td>
                               </tr>
-                              <tr className="font-bold">
+                              <tr className="bg-emerald-50 font-bold text-emerald-950">
                                 <td className="border border-slate-900 px-2 py-1.5" />
                                 <td className="border border-slate-900 px-2 py-1.5">
                                   {calcResult.adv > calcResult.total ? calcResult.L.refund : calcResult.L.due}
@@ -1497,28 +1784,31 @@ export function JantriBillWorkspace() {
                   </tbody>
                 </table>
 
-                <p className="mt-2 text-xs font-bold">
-                  {calcResult.adv > 0
-                    ? calcResult.adv > calcResult.total
-                      ? calcResult.L.refund
-                      : calcResult.L.due
-                    : calcResult.L.tot}{' '}
-                  {calcResult.L.words}: {calcResult.wordsText}
-                </p>
+                <div className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs">
+                  <span className="font-bold text-amber-900">
+                    {calcResult.adv > 0
+                      ? calcResult.adv > calcResult.total
+                        ? calcResult.L.refund
+                        : calcResult.L.due
+                      : calcResult.L.tot}{' '}
+                    {calcResult.L.words}:
+                  </span>{' '}
+                  <span className="italic text-slate-800">{calcResult.wordsText}</span>
+                </div>
 
                 <div className="sign-block mt-12 text-right text-xs">
                   <div>______________________</div>
-                  <div>
+                  <div className="font-semibold">
                     {calcResult.L.forf} {firmName.trim() || calcResult.L.firm}
                   </div>
                   <div>{calcResult.L.auth}</div>
                 </div>
 
                 {!calcResult.isFinal && (
-                  <p className="mt-4 text-xs font-bold">{calcResult.L.tempNote}</p>
+                  <p className="mt-4 text-xs font-bold text-amber-800">{calcResult.L.tempNote}</p>
                 )}
 
-                <p className="mt-4 border-t border-slate-900 pt-2 text-[11px] text-slate-700">
+                <p className="mt-4 border-t border-slate-300 pt-2 text-[11px] text-slate-600">
                   {calcResult.L.note}
                 </p>
               </div>
@@ -1526,6 +1816,140 @@ export function JantriBillWorkspace() {
           </div>
         </div>
       )}
+
+      {/* TAB 3: BILL REGISTER */}
+      {activeTab === 'register' && (
+        <div className="no-print space-y-5">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-4 flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                  <span className="inline-block h-5 w-1.5 rounded-full bg-amber-500" />
+                  Advocate Bill Register (બિલ રજિસ્ટર અને એક્સેલ)
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Saved bills stored locally in your browser. Load any bill back into the calculator or export to Excel.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadXlsx}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  <span>Download Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearRegister}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Clear Register</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mb-4">
+              <input
+                type="text"
+                value={registerSearch}
+                onChange={(e) => setRegisterSearch(e.target.value)}
+                placeholder="Search by Bill No., Buyer, Seller, Village, Survey No., or Vigat..."
+                className={`${inputCls} sm:max-w-md`}
+              />
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+                    <th className="px-4 py-3 font-semibold">Bill No. &amp; Date</th>
+                    <th className="px-4 py-3 font-semibold">Buyer / Seller</th>
+                    <th className="px-4 py-3 font-semibold">Village &amp; Survey</th>
+                    <th className="px-4 py-3 font-semibold">Vigat</th>
+                    <th className="px-4 py-3 text-right font-semibold">Total ₹</th>
+                    <th className="px-4 py-3 text-right font-semibold">Balance ₹</th>
+                    <th className="px-4 py-3 text-center font-semibold">Type</th>
+                    <th className="px-4 py-3 text-center font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredBills.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-10 text-center text-xs text-slate-500">
+                        No saved bills found. Create a bill in the Calculator tab and click{' '}
+                        <strong>Save to Register</strong>.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredBills.map((b) => (
+                      <tr key={b.billNo} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="font-bold text-emerald-800 dark:text-emerald-400">{b.billNo}</div>
+                          <div className="text-[11px] text-slate-400">{b.billDate}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900 dark:text-white">{b.buyer}</div>
+                          <div className="text-[11px] text-slate-500">Seller: {b.seller}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-slate-800 dark:text-slate-200">{b.village}</div>
+                          <div className="text-[11px] text-slate-500">Survey: {b.survey}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            {b.vigat}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold whitespace-nowrap">
+                          ₹{inr(b.grandTotal)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-bold text-amber-700 whitespace-nowrap dark:text-amber-400">
+                          ₹{inr(b.netBalance)}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              b.billType === 'final'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                            }`}
+                          >
+                            {b.billType === 'final' ? 'Final' : 'Temp'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleLoadBillFromRegister(b)}
+                            className="mr-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          >
+                            Load
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBill(b.billNo)}
+                            className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Official Gujarat Revenue Dept Footer Notice */}
+      <p className="no-print text-center text-[11px] text-slate-500 dark:text-slate-400">
+        તા. ૧૮/૦૪/૨૦૧૧ ના સરકારશ્રીના મહેસુલ વિભાગના ઠરાવ અન્વયે અમલમાં આવેલ જંત્રી (Superintendent of Stamps, Gandhinagar, Gujarat State)
+      </p>
     </div>
   );
 }
