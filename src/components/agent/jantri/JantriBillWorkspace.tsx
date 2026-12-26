@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
   Loader2,
@@ -19,6 +20,7 @@ import {
   Search,
   Share2,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { api } from '@/lib/api';
@@ -158,9 +160,11 @@ export function JantriBillWorkspace() {
   const [dataError, setDataError] = useState<string | null>(null);
   const [selectedTaluka, setSelectedTaluka] = useState('');
   const [selectedVillageKey, setSelectedVillageKey] = useState('');
+  const [villageQuery, setVillageQuery] = useState('');
   const [surveyQuery, setSurveyQuery] = useState('');
   const [roadFilter, setRoadFilter] = useState('');
   const [limit, setLimit] = useState(30);
+  const [pdfModal, setPdfModal] = useState<{ url: string; title: string } | null>(null);
 
   // Accordion states (Left pane of Calculator)
   const [openCalcSection, setOpenCalcSection] = useState(true);
@@ -332,16 +336,31 @@ export function JantriBillWorkspace() {
 
   const villages = useMemo(() => {
     if (!dataset) return [] as { key: string; label: string }[];
+    const vq = villageQuery.trim().toLowerCase();
     if (isZoneMode) {
       const zMap = mode === 'amc' ? dataset.amc || {} : dataset.town || {};
-      return Object.keys(zMap).map((t) => ({ key: t, label: t }));
+      return Object.keys(zMap)
+        .filter((t) => !vq || t.toLowerCase().includes(vq))
+        .map((t) => ({ key: t, label: t }));
     }
     const list = mode === 'agri' ? dataset.agri : dataset.na;
+    if (vq) {
+      // Search across all talukas in the district when villageQuery is typed
+      return list
+        .map((x, idx) => ({
+          key: String(idx),
+          label: `${x[1]} (${TGU[x[0]] ? `${TGU[x[0]]} · ${x[0]}` : x[0]})`,
+          rawVillage: x[1],
+          taluka: x[0],
+        }))
+        .filter((x) => x.rawVillage.toLowerCase().includes(vq))
+        .map(({ key, label }) => ({ key, label }));
+    }
     return list
       .map((x, idx) => ({ key: String(idx), label: x[1], taluka: x[0] }))
       .filter((x) => x.taluka === selectedTaluka)
       .map(({ key, label }) => ({ key, label }));
-  }, [dataset, mode, isZoneMode, selectedTaluka]);
+  }, [dataset, mode, isZoneMode, selectedTaluka, villageQuery]);
 
   useEffect(() => {
     if (villages.length === 0) {
@@ -407,11 +426,39 @@ export function JantriBillWorkspace() {
 
   const resetFinderFilters = () => {
     setMode('agri');
+    setVillageQuery('');
     setSurveyQuery('');
     setRoadFilter('');
     setLimit(30);
     showToast('Search filters reset');
   };
+
+  const getPdfUrl = useCallback(
+    (pageNo?: string) => {
+      if (district === 'dg' && mode === 'nagarpalika') return null;
+      if (mode === 'amc' && !AMC_NAMES[district]) return null;
+      const base = `/data/jantri-pdf/${district}-${mode}.pdf`;
+      const cleanPage = pageNo ? String(pageNo).replace(/[^\d]/g, '') : '';
+      return cleanPage ? `${base}#page=${cleanPage}` : base;
+    },
+    [district, mode]
+  );
+
+  const openPdfViewer = useCallback(
+    (pageNo?: string) => {
+      const url = getPdfUrl(pageNo);
+      if (!url) {
+        showToast('Source PDF not available for this selection');
+        return;
+      }
+      const distLabel = DISTRICTS.find((d) => d.id === district)?.name || district.toUpperCase();
+      setPdfModal({
+        url,
+        title: `${distLabel} · ${mode.toUpperCase()}${pageNo ? ` · Page ${pageNo}` : ''}`,
+      });
+    },
+    [getPdfUrl, district, mode, showToast]
+  );
 
   const applyRateToCalculator = useCallback(
     (rate: number, label: string, multVal = 2, surveyOverride?: string) => {
@@ -1078,12 +1125,28 @@ export function JantriBillWorkspace() {
                 </select>
               </div>
 
+              <div>
+                <label className={labelCls}>
+                  {isZoneMode ? 'શહેર / ઝોન શોધો · Search Town / Zone' : 'ગામ શોધો · Search Village Name'}
+                </label>
+                <input
+                  className={inputCls}
+                  value={villageQuery}
+                  onChange={(e) => {
+                    setVillageQuery(e.target.value);
+                    setLimit(30);
+                  }}
+                  placeholder={isZoneMode ? 'Type town/zone name...' : 'Type village name (all talukas)...'}
+                />
+              </div>
+
               {!isZoneMode && (
                 <div>
                   <label className={labelCls}>Taluka (તાલુકો)</label>
                   <select
                     className={inputCls}
                     value={selectedTaluka}
+                    disabled={Boolean(villageQuery.trim())}
                     onChange={(e) => setSelectedTaluka(e.target.value)}
                   >
                     {talukas.map((t) => (
@@ -1215,9 +1278,32 @@ export function JantriBillWorkspace() {
                 </div>
               )}
 
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400" aria-live="polite">
-                {currentVillageName || 'Selected Area'}: {searchResults.rows.length} જંત્રી ભાવ એન્ટ્રી · Jantri rate entries
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400" aria-live="polite">
+                  {currentVillageName || 'Selected Area'}: {searchResults.rows.length} જંત્રી ભાવ એન્ટ્રી · Jantri rate entries
+                </p>
+                {getPdfUrl() && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openPdfViewer()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-emerald-600 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-rose-500" />
+                      <span>Preview Source PDF</span>
+                    </button>
+                    <a
+                      href={getPdfUrl()!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-600"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Full PDF</span>
+                    </a>
+                  </div>
+                )}
+              </div>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {searchResults.rows.slice(0, limit).map(({ entry, matchType }, idx) => {
@@ -1241,13 +1327,35 @@ export function JantriBillWorkspace() {
                       </span>
 
                       {(unknown || naFlag === 1 || matchType === 'range' || pageNo) && (
-                        <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">
-                          {unknown && 'કૉલમ ઓળખી શકાતી નથી, મૂળ PDF તપાસો. · Columns cannot be identified. Check original PDF. '}
-                          {!unknown && isZoneMode && mode !== 'amc' && district !== 'mh' && 'Column names were reconstructed. Check against original PDF. '}
-                          {!unknown && mode === 'na' && naFlag === 1 && 'A column is blank in the source; names are inferred. '}
-                          {matchType === 'range' && 'Matched inside a "TO" range: please verify. '}
-                          {pageNo && `📄 PDF Page No. ${pageNo}`}
-                        </p>
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-700 dark:text-amber-300">
+                          <span>
+                            {unknown && 'કૉલમ ઓળખી શકાતી નથી, મૂળ PDF તપાસો. · Columns cannot be identified. Check original PDF. '}
+                            {!unknown && isZoneMode && mode !== 'amc' && district !== 'mh' && 'Column names were reconstructed. Check against original PDF. '}
+                            {!unknown && mode === 'na' && naFlag === 1 && 'A column is blank in the source; names are inferred. '}
+                            {matchType === 'range' && 'Matched inside a "TO" range: please verify. '}
+                          </span>
+                          {pageNo && getPdfUrl(pageNo) && (
+                            <span className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openPdfViewer(pageNo)}
+                                className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 font-semibold text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300"
+                              >
+                                <FileText className="h-3 w-3" />
+                                <span>View PDF Page {pageNo}</span>
+                              </button>
+                              <a
+                                href={getPdfUrl(pageNo)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                <span>New Tab</span>
+                              </a>
+                            </span>
+                          )}
+                        </div>
                       )}
 
                       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -2596,6 +2704,45 @@ export function JantriBillWorkspace() {
       <p className="no-print text-center text-[11px] text-slate-500 dark:text-slate-400">
         તા. ૧૮/૦૪/૨૦૧૧ ના સરકારશ્રીના મહેસુલ વિભાગના ઠરાવ અન્વયે અમલમાં આવેલ જંત્રી (Superintendent of Stamps, Gandhinagar, Gujarat State)
       </p>
+
+      {/* Inline Source PDF Modal */}
+      {pdfModal && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+          <div className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+              <div className="flex items-center gap-2 truncate">
+                <FileText className="h-4 w-4 shrink-0 text-rose-500" />
+                <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                  {pdfModal.title}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href={pdfModal.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-600"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Open Full PDF in New Tab</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPdfModal(null)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={pdfModal.url}
+              title={pdfModal.title}
+              className="h-full w-full flex-1 border-0 bg-slate-100"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
