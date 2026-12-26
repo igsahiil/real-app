@@ -12,7 +12,8 @@ export type TownEntry = [string, (number | null)[], string, string, string | num
 export interface DistrictDataset {
   agri: AgriVillage[];
   na: NaVillage[];
-  town: Record<string, TownEntry[]>;
+  town?: Record<string, TownEntry[]>;
+  amc?: Record<string, TownEntry[]>;
 }
 
 const datasetCache: Partial<Record<DistrictId, DistrictDataset>> = {};
@@ -45,16 +46,16 @@ export function normalizeSurvey(s: string): string {
 export function matchSurveyNumber(list: string, query: string): '' | 'exact' | 'range' | 'all' {
   const q = normalizeSurvey(query);
   if (!q) return 'all';
-  let range = false;
+  let range = '';
   for (let k of list.split(/[,\s]+/)) {
     k = normalizeSurvey(k).replace(/^-\//, '');
     if (k === q || k.split('+').includes(q)) return 'exact';
     const m = k.match(/^(\d+)TO(\d+)$/);
     if (m && /^\d+$/.test(q) && +q >= +m[1] && +q <= +m[2]) {
-      range = true;
+      range = 'range';
     }
   }
-  return range ? 'range' : '';
+  return range as '' | 'range';
 }
 
 export function getTownColumns(values: (number | null)[]): { indices: number[] | null; sure?: boolean } {

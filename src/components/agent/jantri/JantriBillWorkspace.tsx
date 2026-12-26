@@ -11,9 +11,11 @@ import {
   FileSpreadsheet,
   FileText,
   Loader2,
+  Plus,
   Printer,
   RotateCcw,
   Save,
+  Scale,
   Search,
   Share2,
   Trash2,
@@ -22,18 +24,23 @@ import { useAuth } from '@/lib/auth-context';
 import { api } from '@/lib/api';
 import type { Property } from '@/types';
 import {
+  AMC_NAMES,
   AREA_UNITS,
   AreaUnitFactor,
   BillLang,
   BillType,
   COL,
+  CONST_RATES,
+  CONST_TYPES,
+  ConstType,
+  ConstZone,
   DEED_TYPES,
   DISTRICTS,
   DistrictId,
-  FOOT,
   LAND_MODES,
   LANG,
   LandMode,
+  MULT,
   MULTIPLIERS,
   ROAD,
   TGU,
@@ -48,6 +55,19 @@ import {
   normalizeSurvey,
 } from '@/lib/jantri-loader';
 import { XlsxCell, XlsxRow, buildJantriXlsxBlob } from '@/lib/jantri-xlsx';
+
+interface ExtraRateRow {
+  id: string;
+  area: string;
+  rate: string;
+  mult: string;
+}
+
+interface LeaseBillOverride {
+  duty: number;
+  reg: number;
+  label: string;
+}
 
 interface SavedBillRecord {
   billNo: string;
@@ -73,11 +93,23 @@ interface SavedBillRecord {
   areaSqm: number;
   baseRate: string;
   multiplier: string;
+  extras: { area: number; rate: number; mult: number; value: number }[];
+  constOn: boolean;
+  constType: ConstType;
+  constZone: ConstZone;
+  constArea: string;
+  constUnit: string;
+  constStage: string;
+  constAge: string;
+  constSqm: number;
+  constValue: number;
+  landValue: number;
   dealPrice: string;
   stampPct: string;
   regPct: string;
   profFee: string;
   otherCharges: string;
+  lease: LeaseBillOverride | null;
   jantriValue: number;
   taxableValue: number;
   stampDuty: number;
@@ -110,8 +142,7 @@ function getTodayDateString(): string {
 export function JantriBillWorkspace() {
   const { user, agentProfile } = useAuth();
 
-  // Active tab & toast
-  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'register'>('search');
+  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'register' | 'lease'>('search');
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -119,7 +150,7 @@ export function JantriBillWorkspace() {
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 4000);
   }, []);
 
-  // Search & Rates state
+  // Search & Rates state (24 districts)
   const [district, setDistrict] = useState<DistrictId>('mh');
   const [mode, setMode] = useState<LandMode>('agri');
   const [dataset, setDataset] = useState<DistrictDataset | null>(null);
@@ -129,10 +160,11 @@ export function JantriBillWorkspace() {
   const [selectedVillageKey, setSelectedVillageKey] = useState('');
   const [surveyQuery, setSurveyQuery] = useState('');
   const [roadFilter, setRoadFilter] = useState('');
-  const [limit, setLimit] = useState(50);
+  const [limit, setLimit] = useState(30);
 
   // Accordion states (Left pane of Calculator)
   const [openCalcSection, setOpenCalcSection] = useState(true);
+  const [openConstSection, setOpenConstSection] = useState(false);
   const [openPropertySection, setOpenPropertySection] = useState(true);
   const [openFirmSection, setOpenFirmSection] = useState(false);
 
@@ -140,7 +172,7 @@ export function JantriBillWorkspace() {
   const [myProperties, setMyProperties] = useState<Property[]>([]);
   const [selectedPropertyId, setSelectedPropertyId] = useState('');
 
-  // Calculator & Bill form fields
+  // Firm & Bill fields
   const [firmName, setFirmName] = useState('');
   const [firmAddr, setFirmAddr] = useState('');
   const [firmMob, setFirmMob] = useState('');
@@ -148,6 +180,7 @@ export function JantriBillWorkspace() {
   const [billDate, setBillDate] = useState(getTodayDateString);
   const [advance, setAdvance] = useState('');
 
+  // Property & Party fields
   const [propDistrict, setPropDistrict] = useState('');
   const [propTaluka, setPropTaluka] = useState('');
   const [propVillage, setPropVillage] = useState('');
@@ -159,24 +192,49 @@ export function JantriBillWorkspace() {
   const [seller, setSeller] = useState('');
   const [buyer, setBuyer] = useState('');
 
+  // Land Calculator + Multi-rate rows
   const [area, setArea] = useState('');
   const [areaUnit, setAreaUnit] = useState<AreaUnitFactor>('1');
   const [rateInput, setRateInput] = useState('');
   const [multiplier, setMultiplier] = useState('2');
+  const [extraRates, setExtraRates] = useState<ExtraRateRow[]>([]);
+
+  // 2023 Construction Value
+  const [constOn, setConstOn] = useState(false);
+  const [constType, setConstType] = useState<ConstType>('rcc');
+  const [constZone, setConstZone] = useState<ConstZone>('urban');
+  const [constArea, setConstArea] = useState('');
+  const [constUnit, setConstUnit] = useState('1');
+  const [constStage, setConstStage] = useState('100');
+  const [constAge, setConstAge] = useState('0');
+
+  // Deed & Fees
   const [dealPrice, setDealPrice] = useState('');
   const [stampDutyPct, setStampDutyPct] = useState('4.9');
-  const [regFeePct, setRegFeePct] = useState('1.2');
+  const [regFeePct, setRegFeePct] = useState('1.0');
   const [profFee, setProfFee] = useState('');
   const [otherCharges, setOtherCharges] = useState('');
+  const [leaseBill, setLeaseBill] = useState<LeaseBillOverride | null>(null);
 
+  // Bill Options
   const [billLang, setBillLang] = useState<BillLang>('gu');
   const [billType, setBillType] = useState<BillType>('temp');
 
-  // Saved Bill Register state
+  // Lease Calculator state (Tab 4)
+  const [lsType, setLsType] = useState<'res' | 'com'>('res');
+  const [lsRent, setLsRent] = useState('');
+  const [lsHike, setLsHike] = useState('0');
+  const [lsEvery, setLsEvery] = useState('1');
+  const [lsDep, setLsDep] = useState('');
+  const [lsYears, setLsYears] = useState('');
+  const [lsMonths, setLsMonths] = useState('11');
+  const [lsValue, setLsValue] = useState('');
+
+  // Saved Bill Register
   const [savedBills, setSavedBills] = useState<SavedBillRecord[]>([]);
   const [registerSearch, setRegisterSearch] = useState('');
 
-  // Hydrate firm details & saved bills from localStorage / vendor profile
+  // Hydrate firm details & saved bills
   useEffect(() => {
     try {
       const savedName = localStorage.getItem('x_name');
@@ -211,7 +269,6 @@ export function JantriBillWorkspace() {
     }
   };
 
-  // Load vendor properties for pre-fill
   useEffect(() => {
     let active = true;
     api
@@ -225,7 +282,14 @@ export function JantriBillWorkspace() {
     };
   }, []);
 
-  // Load district dataset lazily
+  // Reset AMC mode if switching to a district without AMC
+  useEffect(() => {
+    if (mode === 'amc' && !AMC_NAMES[district]) {
+      setMode('agri');
+    }
+  }, [district, mode]);
+
+  // Lazy-load selected district dataset
   useEffect(() => {
     let active = true;
     setLoadingData(true);
@@ -234,7 +298,7 @@ export function JantriBillWorkspace() {
       .then((d) => {
         if (!active) return;
         setDataset(d);
-        setLimit(50);
+        setLimit(30);
       })
       .catch((err) => {
         if (!active) return;
@@ -248,33 +312,36 @@ export function JantriBillWorkspace() {
     };
   }, [district]);
 
+  const isZoneMode = mode === 'amc' || mode === 'nagarpalika';
+
   const talukas = useMemo(() => {
-    if (!dataset || mode === 'town') return [];
+    if (!dataset || isZoneMode) return [];
     const list = mode === 'agri' ? dataset.agri : dataset.na;
     return [...new Set(list.map((x) => x[0]))].sort();
-  }, [dataset, mode]);
+  }, [dataset, mode, isZoneMode]);
 
   useEffect(() => {
-    if (mode === 'town') {
+    if (isZoneMode) {
       setSelectedTaluka('');
       return;
     }
     if (talukas.length > 0 && !talukas.includes(selectedTaluka)) {
       setSelectedTaluka(talukas[0]);
     }
-  }, [talukas, mode, selectedTaluka]);
+  }, [talukas, isZoneMode, selectedTaluka]);
 
   const villages = useMemo(() => {
     if (!dataset) return [] as { key: string; label: string }[];
-    if (mode === 'town') {
-      return Object.keys(dataset.town).map((t) => ({ key: t, label: t }));
+    if (isZoneMode) {
+      const zMap = mode === 'amc' ? dataset.amc || {} : dataset.town || {};
+      return Object.keys(zMap).map((t) => ({ key: t, label: t }));
     }
     const list = mode === 'agri' ? dataset.agri : dataset.na;
     return list
       .map((x, idx) => ({ key: String(idx), label: x[1], taluka: x[0] }))
       .filter((x) => x.taluka === selectedTaluka)
       .map(({ key, label }) => ({ key, label }));
-  }, [dataset, mode, selectedTaluka]);
+  }, [dataset, mode, isZoneMode, selectedTaluka]);
 
   useEffect(() => {
     if (villages.length === 0) {
@@ -284,7 +351,7 @@ export function JantriBillWorkspace() {
     if (!villages.some((v) => v.key === selectedVillageKey)) {
       setSelectedVillageKey(villages[0].key);
     }
-    setLimit(50);
+    setLimit(30);
   }, [villages, selectedVillageKey]);
 
   const currentVillageName = useMemo(
@@ -302,8 +369,9 @@ export function JantriBillWorkspace() {
       };
     }
     const q = normalizeSurvey(surveyQuery);
-    if (mode === 'town') {
-      const list = dataset.town[selectedVillageKey] || [];
+    if (isZoneMode) {
+      const zMap = mode === 'amc' ? dataset.amc || {} : dataset.town || {};
+      const list = zMap[selectedVillageKey] || [];
       const rows = list
         .map((r) => ({
           entry: r,
@@ -333,36 +401,38 @@ export function JantriBillWorkspace() {
       gamtal,
       emptyNa: mode === 'na' && list.length === 0,
     };
-  }, [dataset, mode, selectedVillageKey, surveyQuery, roadFilter]);
+  }, [dataset, mode, isZoneMode, selectedVillageKey, surveyQuery, roadFilter]);
 
   const sqMetres = (parseFloat(area) || 0) * parseFloat(areaUnit);
 
   const resetFinderFilters = () => {
-    setDistrict('mh');
     setMode('agri');
     setSurveyQuery('');
     setRoadFilter('');
-    setLimit(50);
+    setLimit(30);
     showToast('Search filters reset');
   };
 
   const applyRateToCalculator = useCallback(
-    (rate: number, label: string) => {
+    (rate: number, label: string, multVal = 2, surveyOverride?: string) => {
       if (!rate) return;
       const distName = DISTRICTS.find((d) => d.id === district)?.name || '';
       setRateInput(String(rate));
-      setMultiplier(label.includes('Flat') ? '1.8' : label.includes('Office') ? '1.5' : '2');
+      setMultiplier(String(multVal));
       setPropDistrict(distName);
-      setPropTaluka(mode === 'town' ? '' : selectedTaluka);
+      setPropTaluka(isZoneMode ? '' : selectedTaluka);
       setPropVillage(currentVillageName);
-      if (surveyQuery.trim()) setPropSurvey(surveyQuery.trim());
+      if (surveyOverride) {
+        setPropSurvey(surveyOverride);
+      } else if (surveyQuery.trim()) {
+        setPropSurvey(surveyQuery.trim());
+      }
       setActiveTab('calc');
-      showToast(`Applied ₹${inr(rate)}/sq.m (${label}) for ${currentVillageName || distName}`);
+      showToast(`Transferred ₹${inr(rate)}/sq.m (${label}) to Calculator`);
     },
-    [district, mode, selectedTaluka, currentVillageName, surveyQuery, showToast]
+    [district, isZoneMode, selectedTaluka, currentVillageName, surveyQuery, showToast]
   );
 
-  // Pre-fill from vendor's My Properties
   const handleSelectProperty = (propId: string) => {
     setSelectedPropertyId(propId);
     const prop = myProperties.find((p) => p._id === propId);
@@ -378,7 +448,105 @@ export function JantriBillWorkspace() {
     showToast(`Pre-filled details from "${prop.title}"`);
   };
 
-  // Calculations for Live Summary, Bill Preview & Excel
+  // Extra rate rows helpers
+  const addExtraRateRow = () => {
+    setExtraRates((prev) => [
+      ...prev,
+      { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, area: '', rate: '', mult: '2' },
+    ]);
+  };
+
+  const updateExtraRateRow = (id: string, field: 'area' | 'rate' | 'mult', val: string) => {
+    setExtraRates((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: val } : r)));
+  };
+
+  const removeExtraRateRow = (id: string) => {
+    setExtraRates((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  // Lease calculation (Tab 4)
+  const leaseCalc = useMemo(() => {
+    const n = (v: string) => Math.max(0, parseFloat(v) || 0);
+    const yrs = n(lsYears);
+    const mos = n(lsMonths);
+    const y = yrs + mos / 12;
+    const v = n(lsValue);
+    const months = yrs * 12 + mos;
+    const every = 12 * (n(lsEvery) || 1);
+    const hike = n(lsHike) / 100;
+    const rent = n(lsRent);
+
+    let totalRent = 0;
+    for (let m = 0; m < months && m < 12000; m++) {
+      totalRent += rent * Math.pow(1 + hike, Math.floor(m / every)) * Math.min(1, months - m);
+    }
+
+    const showMarketValue = y > 30;
+    if (!y || !totalRent) {
+      return { showMarketValue, valid: false as const, message: 'માસિક ભાડું અને મુદ્દત લખો · Enter monthly rent and term' };
+    }
+    if (showMarketValue && !v) {
+      return { showMarketValue, valid: false as const, message: 'અવેજ / બજાર કીમત લખો · Enter consideration / market value' };
+    }
+
+    const avg = y < 1 ? totalRent : totalRent / y;
+    const dep = n(lsDep);
+    const depDuty = Math.round(dep * 0.049);
+    const isRes = lsType === 'res';
+
+    const duty =
+      depDuty +
+      Math.round(
+        y < 1
+          ? isRes
+            ? 700
+            : 1400
+          : y <= 5
+          ? Math.max(avg * 0.014, isRes ? 1400 : 7000)
+          : y <= 15
+          ? Math.max(avg * 0.028, 14000)
+          : y <= 30
+          ? Math.max(avg * 0.042, 28000)
+          : v * (y <= 99 ? 0.035 : 0.049)
+      );
+
+    const times = y <= 10 ? 1 : y <= 30 ? 2 : y <= 98 ? 3 : 5;
+    const base = y < 1 ? totalRent : avg;
+    const reg = Math.round(base * times * 0.01);
+
+    return {
+      showMarketValue,
+      valid: true as const,
+      y,
+      avg: Math.round(avg),
+      dep,
+      depDuty,
+      duty,
+      times,
+      base: Math.round(base),
+      reg,
+      total: duty + reg,
+      label: `ભાડાપટ્ટો ${yrs} વર્ષ ${mos} મહિના${dep ? `, ડિપોઝિટ ₹${inr(dep)}` : ''}`,
+    };
+  }, [lsType, lsRent, lsHike, lsEvery, lsDep, lsYears, lsMonths, lsValue]);
+
+  const handleSetLeaseTerm = (totalMonths: number) => {
+    setLsYears(totalMonths >= 12 ? String(Math.floor(totalMonths / 12)) : '');
+    setLsMonths(totalMonths % 12 ? String(totalMonths % 12) : '');
+  };
+
+  const handleAddLeaseToBill = () => {
+    if (!leaseCalc.valid) {
+      showToast('પહેલા ભાડાપટ્ટાની વિગત ભરો · Enter lease details first');
+      return;
+    }
+    setLeaseBill({ duty: leaseCalc.duty, reg: leaseCalc.reg, label: leaseCalc.label });
+    setVigat('LEASE');
+    setActiveTab('calc');
+    showToast('Lease duty & registration fee added to bill');
+  };
+
+  // Calculations for Live Summary, Formal Bill & Excel
   const calcResult = useMemo(() => {
     const n = (v: string) => Math.max(0, parseFloat(v) || 0);
     const mult = parseFloat(multiplier) || 1;
@@ -386,22 +554,43 @@ export function JantriBillWorkspace() {
     const L = LANG[billLang];
     const isFinal = billType === 'final';
 
-    const areaSqm = n(area) * unitFactor;
+    const mainSqm = n(area) * unitFactor;
+    const parsedExtras = extraRates.map((r) => {
+      const a = n(r.area);
+      const rt = n(r.rate);
+      const m = parseFloat(r.mult) || 1;
+      return { area: a, rate: rt, mult: m, value: Math.round(a * rt * m) };
+    });
+    const extraSqm = parsedExtras.reduce((s, e) => s + e.area, 0);
+    const areaSqm = mainSqm + extraSqm;
     const effectiveRate = Math.round(n(rateInput) * mult * 100) / 100;
-    const jantriValue = Math.round(areaSqm * n(rateInput) * mult);
+    const landValue =
+      Math.round(mainSqm * n(rateInput) * mult) + parsedExtras.reduce((s, e) => s + e.value, 0);
+
+    // Construction calculation
+    const constSqm = n(constArea) * (parseFloat(constUnit) || 1);
+    const constRate = CONST_RATES[constType][constZone];
+    const constStageNum = parseFloat(constStage) || 100;
+    const constDepPct = Math.round(Math.min(n(constAge) * 1.2, 60) * 100) / 100;
+    const constValue = constOn
+      ? Math.round(constSqm * constRate * (constStageNum / 100) * (1 - constDepPct / 100))
+      : 0;
+
+    const jantriValue = landValue + constValue;
     const dealVal = Math.round(n(dealPrice));
     const baseAmount = Math.max(jantriValue, dealVal);
 
-    const duty = Math.round((baseAmount * n(stampDutyPct)) / 100);
-    const reg = Math.round((baseAmount * n(regFeePct)) / 100);
+    const duty = leaseBill ? leaseBill.duty : Math.round((baseAmount * n(stampDutyPct)) / 100);
+    const reg = leaseBill ? leaseBill.reg : Math.round((baseAmount * n(regFeePct)) / 100);
     const vk = Math.round(n(profFee));
     const ot = Math.round(n(otherCharges));
     const adv = Math.round(n(advance));
 
-    const hasBill = baseAmount > 0 || vk > 0 || ot > 0;
+    const hasBill = baseAmount > 0 || vk > 0 || ot > 0 || Boolean(leaseBill);
+    const feeNote = (pct: string) => (leaseBill ? ` - ${leaseBill.label}` : ` (${n(pct)}%)`);
     const govItems = [
-      { label: `${L.duty} (${n(stampDutyPct)}%)`, amount: duty },
-      { label: `${L.reg} (${n(regFeePct)}%)`, amount: reg },
+      { label: `${L.duty}${feeNote(stampDutyPct)}`, amount: duty },
+      { label: `${L.reg}${feeNote(regFeePct)}`, amount: reg },
     ].filter((x) => x.amount > 0);
     const govSum = govItems.reduce((s, x) => s + x.amount, 0);
 
@@ -468,8 +657,16 @@ export function JantriBillWorkspace() {
       L,
       isFinal,
       hasBill,
+      mainSqm,
       areaSqm,
+      parsedExtras,
       effectiveRate,
+      landValue,
+      constSqm,
+      constRate,
+      constStageNum,
+      constDepPct,
+      constValue,
       jantriValue,
       dealVal,
       baseAmount,
@@ -496,12 +693,21 @@ export function JantriBillWorkspace() {
     areaUnit,
     rateInput,
     multiplier,
+    extraRates,
+    constOn,
+    constType,
+    constZone,
+    constArea,
+    constUnit,
+    constStage,
+    constAge,
     dealPrice,
     stampDutyPct,
     regFeePct,
     profFee,
     otherCharges,
     advance,
+    leaseBill,
     billLang,
     billType,
     billDate,
@@ -554,11 +760,23 @@ export function JantriBillWorkspace() {
       areaSqm: calcResult.areaSqm,
       baseRate: rateInput,
       multiplier,
+      extras: calcResult.parsedExtras,
+      constOn,
+      constType,
+      constZone,
+      constArea,
+      constUnit,
+      constStage,
+      constAge,
+      constSqm: calcResult.constSqm,
+      constValue: calcResult.constValue,
+      landValue: calcResult.landValue,
       dealPrice,
       stampPct: stampDutyPct,
       regPct: regFeePct,
       profFee,
       otherCharges,
+      lease: leaseBill,
       jantriValue: calcResult.jantriValue,
       taxableValue: calcResult.baseAmount,
       stampDuty: calcResult.duty,
@@ -600,11 +818,27 @@ export function JantriBillWorkspace() {
     setAreaUnit(b.areaUnit || '1');
     setRateInput(b.baseRate || '');
     setMultiplier(b.multiplier || '2');
+    setExtraRates(
+      (b.extras || []).map((e, i) => ({
+        id: `loaded-${i}-${Date.now()}`,
+        area: String(e.area || ''),
+        rate: String(e.rate || ''),
+        mult: String(e.mult || '2'),
+      }))
+    );
+    setConstOn(Boolean(b.constOn));
+    setConstType(b.constType || 'rcc');
+    setConstZone(b.constZone || 'urban');
+    setConstArea(b.constArea || '');
+    setConstUnit(b.constUnit || '1');
+    setConstStage(b.constStage || '100');
+    setConstAge(b.constAge || '0');
     setDealPrice(b.dealPrice || '');
     setStampDutyPct(b.stampPct || '4.9');
-    setRegFeePct(b.regPct || '1.2');
+    setRegFeePct(b.regPct || '1.0');
     setProfFee(b.profFee || '');
     setOtherCharges(b.otherCharges || '');
+    setLeaseBill(b.lease || null);
     setBillLang(b.lang || 'gu');
     setBillType(b.billType || 'temp');
     setActiveTab('calc');
@@ -631,9 +865,12 @@ export function JantriBillWorkspace() {
       `👤 Buyer: ${buyer || '-'} | Seller: ${seller || '-'}`,
       `📍 Property: ${propVillage || '-'}, ${propTaluka || '-'}, ${propDistrict || '-'} (Survey: ${propSurvey || '-'})`,
       `📐 Area: ${calcResult.areaSqm.toFixed(2)} Sq.m | Jantri Value: ₹${inr(calcResult.jantriValue)}`,
+      ...(constOn
+        ? [`🏗️ Land: ₹${inr(calcResult.landValue)} + Construction: ₹${inr(calcResult.constValue)}`]
+        : []),
       `-------------------`,
-      `• Stamp Duty (${stampDutyPct}%): ₹${inr(calcResult.duty)}`,
-      `• Reg. Fee (${regFeePct}%): ₹${inr(calcResult.reg)}`,
+      `• Stamp Duty${leaseBill ? ` - ${leaseBill.label}` : ` (${stampDutyPct}%)`}: ₹${inr(calcResult.duty)}`,
+      `• Reg. Fee${leaseBill ? ` - ${leaseBill.label}` : ` (${regFeePct}%)`}: ₹${inr(calcResult.reg)}`,
       `• Professional Fee: ₹${inr(calcResult.vk)}`,
       `• Other Charges: ₹${inr(calcResult.ot)}`,
       `*Total Bill:* ₹${inr(calcResult.total)}`,
@@ -707,19 +944,19 @@ export function JantriBillWorkspace() {
         }
       `}</style>
 
-      {/* Top Suite Header & 3-Tab Navigation */}
-      <div className="no-print flex flex-col gap-4 rounded-2xl border border-emerald-900/20 bg-slate-900 p-4 text-white shadow-md lg:flex-row lg:items-center lg:justify-between">
+      {/* Top Suite Header & 4-Tab Navigation */}
+      <div className="no-print flex flex-col gap-4 rounded-2xl border border-emerald-900/20 bg-slate-900 p-4 text-white shadow-md xl:flex-row xl:items-center xl:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-extrabold tracking-tight text-white">
               Gujarat Jantri &amp; Legal Billing Suite
             </h1>
             <span className="rounded-full border border-emerald-700/60 bg-emerald-900/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
-              ASR 2011 / 2023
+              24 Districts · ASR 2011 / 2023
             </span>
           </div>
           <p className="mt-0.5 text-xs text-slate-300">
-            ગુજરાત જંત્રી ભાવ શોધક, જમીન મૂલ્ય કેલ્ક્યુલેટર અને દસ્તાવેજ બિલ જનરેટર
+            ગુજરાત જંત્રી ભાવ શોધક, બાંધકામ અને જમીન મૂલ્ય કેલ્ક્યુલેટર, ભાડાપટ્ટો અને દસ્તાવેજ બિલ
           </p>
         </div>
 
@@ -763,6 +1000,18 @@ export function JantriBillWorkspace() {
               {savedBills.length}
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('lease')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              activeTab === 'lease'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+            }`}
+          >
+            <Scale className="h-3.5 w-3.5" />
+            <span>4. Lease / ભાડાપટ્ટો</span>
+          </button>
         </div>
       </div>
 
@@ -774,7 +1023,7 @@ export function JantriBillWorkspace() {
         </div>
       )}
 
-      {/* TAB 1: JANTRI FINDER */}
+      {/* TAB 1: JANTRI FINDER (24 DISTRICTS + AMC + NAGARPALIKA) */}
       {activeTab === 'search' && (
         <div className="no-print space-y-5">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -785,7 +1034,7 @@ export function JantriBillWorkspace() {
                   Gujarat Jantri Rate Finder (ગુજરાત જંત્રી ભાવ શોધક)
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Search 2011 Base Jantri across 6 districts. Click any rate card to auto-fill the Calculator &amp; Bill.
+                  Search 2011 Base Jantri &amp; instant 2023 (×2) rates across 24 districts. Click any card to auto-fill the Calculator.
                 </p>
               </div>
               <button
@@ -821,15 +1070,15 @@ export function JantriBillWorkspace() {
                   value={mode}
                   onChange={(e) => setMode(e.target.value as LandMode)}
                 >
-                  {LAND_MODES.map((m) => (
+                  {LAND_MODES.filter((m) => m.id !== 'amc' || Boolean(AMC_NAMES[district])).map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.label}
+                      {m.id === 'amc' ? `${AMC_NAMES[district]} (AMC ઝોન)` : m.label}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {mode !== 'town' && (
+              {!isZoneMode && (
                 <div>
                   <label className={labelCls}>Taluka (તાલુકો)</label>
                   <select
@@ -848,7 +1097,7 @@ export function JantriBillWorkspace() {
 
               <div>
                 <label className={labelCls}>
-                  {mode === 'town' ? 'શહેર · Town' : 'ગામ · Village'}
+                  {isZoneMode ? 'શહેર / ઝોન · Town / Zone' : 'ગામ · Village'}
                 </label>
                 <select
                   className={inputCls}
@@ -864,19 +1113,19 @@ export function JantriBillWorkspace() {
               </div>
 
               <div>
-                <label className={labelCls}>Survey / Block No. (સર્વે નં.)</label>
+                <label className={labelCls}>Survey / Block No. (સર્વે / બ્લોક નં.)</label>
                 <input
                   className={inputCls}
                   value={surveyQuery}
                   onChange={(e) => {
                     setSurveyQuery(e.target.value);
-                    setLimit(50);
+                    setLimit(30);
                   }}
-                  placeholder="e.g. 143 or 12/1"
+                  placeholder="e.g. 143, 12/1, Zone A..."
                 />
               </div>
 
-              {mode !== 'town' && (
+              {!isZoneMode && (
                 <div>
                   <label className={labelCls}>Road category (પ્રકાર)</label>
                   <select
@@ -884,7 +1133,7 @@ export function JantriBillWorkspace() {
                     value={roadFilter}
                     onChange={(e) => {
                       setRoadFilter(e.target.value);
-                      setLimit(50);
+                      setLimit(30);
                     }}
                   >
                     <option value="">All categories</option>
@@ -895,6 +1144,11 @@ export function JantriBillWorkspace() {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* 2023 Jantri GR Notice */}
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+            <b>અદ્યતન જંત્રી · Updated Jantri (15/04/2023 થી અમલમાં):</b> ASR 2011 ભાવ × ગુણાંક — જમીન / ખેતી / બિનખેતી / દુકાન <b>×2</b>, ફ્લેટ <b>×1.8</b>, ઓફિસ <b>×1.5</b> (GR No. STP-122023-20-H.1, તા. 13/04/2023). Verify on GARVI before registration.
           </div>
 
           {loadingData ? (
@@ -908,44 +1162,50 @@ export function JantriBillWorkspace() {
             </div>
           ) : (
             <>
-              {district === 'ah' && (
+              {district === 'vd' && isZoneMode && (
                 <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>
-                    Ahmedabad city (AMC) rates are not included: that file could not be read.
-                    {mode === 'na' ? ' Detroj-Rampura taluka is mostly missing from the non-agricultural file.' : ''}
-                  </span>
+                  <span>વડોદરા શહેર (VMC) ના ભાવ સામેલ નથી, ફક્ત નગરપાલિકા વિસ્તાર છે. · Vadodara city (VMC) rates are not included; Nagarpalika areas only.</span>
+                </div>
+              )}
+              {district === 'dg' && isZoneMode && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>ડાંગ માટે નગરપાલિકા ઝોન ફાઈલ મળી નથી. · No Nagarpalika Zones file was provided for Dangs.</span>
                 </div>
               )}
 
-              {mode === 'na' && searchResults.gamtal.length > 0 && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {searchResults.gamtal.map((rateVal, idx) => {
-                    const label = [
-                      'ગામતળ રહેણાંક · Gamtal residential',
-                      'ગામતળ વાણિજય · Gamtal commercial',
-                    ][idx];
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => applyRateToCalculator(Number(rateVal), label)}
-                        className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-emerald-500 hover:ring-2 hover:ring-emerald-500/15 dark:border-slate-800 dark:bg-slate-900"
-                      >
-                        <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                          {label}
-                        </div>
-                        <div className="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                          ₹{inr(Number(rateVal))} / sq. m
-                        </div>
-                        {sqMetres > 0 && (
-                          <div className="mt-1 text-xs text-slate-500">
-                            Estimate: ₹{inr(Math.round(sqMetres * Number(rateVal)))}
+              {/* Gamtal quick cards for NA mode */}
+              {mode === 'na' && !surveyQuery.trim() && searchResults.gamtal.length > 0 && (
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                    ગામતળ · Gamtal (village site)
+                  </span>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {searchResults.gamtal.map((rateVal, idx) => {
+                      const label = [
+                        'ગામતળ રહેણાંક · Gamtal residential',
+                        'ગામતળ વાણિજય · Gamtal commercial',
+                      ][idx];
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => applyRateToCalculator(Number(rateVal), label, 2, 'Gamtal')}
+                          className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800/70"
+                        >
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{label}</div>
+                          <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                            ₹{inr(Number(rateVal))} <span className="text-[11px] font-normal">/ ચો.મી. · sq.m</span>
                           </div>
-                        )}
-                      </button>
-                    );
-                  })}
+                          <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
+                            ₹{inr(Math.round(Number(rateVal) * 2))}{' '}
+                            <span className="text-[11px] font-semibold">જંત્રી · Jantri 2023 ×2</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -956,89 +1216,67 @@ export function JantriBillWorkspace() {
               )}
 
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400" aria-live="polite">
-                {surveyQuery.trim()
-                  ? searchResults.rows.length > 0
-                    ? `${searchResults.rows.length} matching entry(ies) for ${normalizeSurvey(surveyQuery)}${
-                        mode === 'town' && searchResults.rows.length > 1
-                          ? '. The same number can appear in different zones: check the zone and survey type.'
-                          : ''
-                      }`
-                    : `${normalizeSurvey(surveyQuery)} is not listed for ${currentVillageName}. Check the number and sub-number.`
-                  : `${searchResults.totalInVillage} rate entries in ${currentVillageName}`}
+                {currentVillageName || 'Selected Area'}: {searchResults.rows.length} જંત્રી ભાવ એન્ટ્રી · Jantri rate entries
               </p>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {searchResults.rows.slice(0, limit).map(({ entry, matchType }, idx) => {
-                  const isTown = mode === 'town';
-                  const surveyText = String(isTown ? entry[2] : entry[0]);
-                  const pageNo = String(entry[isTown ? 4 : 3]);
+                  const surveyText = String(isZoneMode ? entry[2] : entry[0]);
+                  const pageNo = String(entry[isZoneMode ? 4 : 3] || '');
                   const naFlag = mode === 'na' ? Number(entry[4] || 0) : 0;
-                  const townCols = isTown ? getTownColumns(entry[1] as (number | null)[]) : null;
+                  const townCols = isZoneMode ? getTownColumns(entry[1] as (number | null)[]) : null;
+                  const unknown = (isZoneMode && !townCols?.indices) || (!isZoneMode && naFlag === 2);
+
+                  const firstSurvey = surveyQuery.trim() || surveyText.split(',')[0].replace(/\.$/, '').trim();
 
                   return (
                     <div
                       key={idx}
                       className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
                     >
-                      {naFlag > 0 && (
-                        <div
-                          className={`mb-2 rounded-lg px-2.5 py-1.5 text-xs ${
-                            naFlag === 1
-                              ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                              : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
-                          }`}
-                        >
-                          {naFlag === 1
-                            ? 'One column is blank in the source; column names below are inferred.'
-                            : naFlag === 2
-                            ? 'Columns cannot be identified for this entry. Figures are in printed order.'
-                            : 'No rate is printed for these numbers in the source.'}
-                        </div>
-                      )}
+                      <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                        {isZoneMode
+                          ? `ઝોન · Zone ${entry[0]} | ${String(entry[3]).replace('City Survey No', 'સિટી સર્વે નં. · City Survey No')}`
+                          : ROAD[Number(entry[2])] || ''}
+                      </span>
 
-                      <div className="inline-block rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        {isTown ? `Zone ${entry[0]} · ${entry[3]}` : ROAD[Number(entry[2])] || ''}
-                      </div>
-
-                      {matchType === 'range' && (
-                        <div className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-                          Matched inside a &ldquo;TO&rdquo; range. Please verify in the original.
-                        </div>
-                      )}
-
-                      {isTown && townCols && !townCols.indices && (
-                        <div className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-                          Some columns are blank in the source, so these figures cannot be assigned to columns.
-                        </div>
-                      )}
-                      {isTown && townCols && townCols.indices && !townCols.sure && (
-                        <div className="mt-2 text-xs text-slate-500">
-                          Some columns are blank; column names below are inferred.
-                        </div>
+                      {(unknown || naFlag === 1 || matchType === 'range' || pageNo) && (
+                        <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">
+                          {unknown && 'કૉલમ ઓળખી શકાતી નથી, મૂળ PDF તપાસો. · Columns cannot be identified. Check original PDF. '}
+                          {!unknown && isZoneMode && mode !== 'amc' && district !== 'mh' && 'Column names were reconstructed. Check against original PDF. '}
+                          {!unknown && mode === 'na' && naFlag === 1 && 'A column is blank in the source; names are inferred. '}
+                          {matchType === 'range' && 'Matched inside a "TO" range: please verify. '}
+                          {pageNo && `📄 PDF Page No. ${pageNo}`}
+                        </p>
                       )}
 
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         {(entry[1] as unknown[]).map((val, colIdx) => {
                           if (val == null) return null;
-                          if (isTown) {
+                          if (isZoneMode) {
                             const numVal = Number(val);
-                            const colLabel =
-                              townCols?.indices ? COL.town[townCols.indices[colIdx]] : `Figure ${colIdx + 1}`;
+                            const mappedIdx = townCols?.indices ? townCols.indices[colIdx] : colIdx;
+                            const colLabel = unknown ? `આંકડો · Figure ${colIdx + 1}` : COL[mode][mappedIdx];
+                            const multVal = unknown ? 2 : MULT[mode][mappedIdx] || 2;
                             return (
                               <button
                                 key={colIdx}
                                 type="button"
-                                disabled={!townCols?.indices}
-                                onClick={() => townCols?.indices && applyRateToCalculator(numVal, colLabel)}
+                                disabled={unknown}
+                                onClick={() => !unknown && applyRateToCalculator(numVal, colLabel, multVal, firstSurvey)}
                                 className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-emerald-500 disabled:cursor-default dark:border-slate-700 dark:bg-slate-800/70"
                               >
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400">{colLabel}</div>
-                                <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
-                                  ₹{inr(numVal)}
+                                <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                                  ₹{inr(numVal)} <span className="text-[11px] font-normal">/ sq.m</span>
                                 </div>
-                                {townCols?.indices && sqMetres > 0 && (
+                                <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
+                                  ₹{inr(Math.round(numVal * multVal))}{' '}
+                                  <span className="text-[11px] font-semibold">2023 ×{multVal}</span>
+                                </div>
+                                {sqMetres > 0 && (
                                   <div className="text-[11px] text-slate-500">
-                                    Est: ₹{inr(Math.round(sqMetres * numVal))}
+                                    Est: ₹{inr(Math.round(sqMetres * numVal * multVal))}
                                   </div>
                                 )}
                               </button>
@@ -1052,60 +1290,49 @@ export function JantriBillWorkspace() {
                               <button
                                 key={colIdx}
                                 type="button"
-                                onClick={() => applyRateToCalculator(tuple[1], colLabel)}
+                                onClick={() => applyRateToCalculator(tuple[1], colLabel, 2, firstSurvey)}
                                 className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800/70"
                               >
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400">{colLabel}</div>
+                                <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                                  ₹{inr(tuple[1])} <span className="text-[11px] font-normal">/ sq.m</span>
+                                </div>
                                 <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
-                                  ₹{inr(tuple[0])}/-
+                                  ₹{inr(Math.round(tuple[1] * 2))}{' '}
+                                  <span className="text-[11px] font-semibold">2023 ×2</span>
                                 </div>
-                                <div className="text-[11px] text-slate-500">
-                                  (₹{inr(tuple[1])}/- per sq. m)
-                                </div>
-                                {sqMetres > 0 && (
-                                  <div className="text-[11px] text-slate-500">
-                                    Est: ₹{inr(Math.round(sqMetres * tuple[1]))}
-                                  </div>
-                                )}
                               </button>
                             );
                           }
 
                           const naNum = Number(val);
-                          const naLabel = naFlag === 2 ? `Figure ${colIdx + 1}` : COL.na[colIdx];
+                          const naLabel = naFlag === 2 ? `આંકડો · Figure ${colIdx + 1}` : COL.na[colIdx];
                           return (
                             <button
                               key={colIdx}
                               type="button"
                               disabled={naFlag === 2}
-                              onClick={() => naFlag !== 2 && applyRateToCalculator(naNum, naLabel)}
+                              onClick={() => naFlag !== 2 && applyRateToCalculator(naNum, naLabel, 2, firstSurvey)}
                               className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-emerald-500 disabled:cursor-default dark:border-slate-700 dark:bg-slate-800/70"
                             >
                               <div className="text-[11px] text-slate-500 dark:text-slate-400">{naLabel}</div>
-                              <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
-                                ₹{inr(naNum)} / sq. m
+                              <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                                ₹{inr(naNum)} <span className="text-[11px] font-normal">/ sq.m</span>
                               </div>
-                              {naFlag !== 2 && sqMetres > 0 && (
-                                <div className="text-[11px] text-slate-500">
-                                  Est: ₹{inr(Math.round(sqMetres * naNum))}
-                                </div>
-                              )}
+                              <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400">
+                                ₹{inr(Math.round(naNum * 2))}{' '}
+                                <span className="text-[11px] font-semibold">2023 ×2</span>
+                              </div>
                             </button>
                           );
                         })}
                       </div>
 
-                      <details
-                        className="mt-3 text-xs text-slate-600 dark:text-slate-400"
-                        open={!surveyQuery.trim() && surveyText.length < 200}
-                      >
-                        <summary className="cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
-                          સર્વે નંબર · Survey / plot numbers (page {pageNo})
-                        </summary>
-                        <div className="mt-1.5 max-h-32 overflow-auto break-words rounded-lg bg-slate-50 p-2 text-xs dark:bg-slate-800/60">
-                          {surveyText}
+                      {surveyText && (
+                        <div className="mt-3 max-h-24 overflow-auto break-words rounded-lg bg-slate-50 p-2 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+                          <b>સર્વે નંબર · Survey nos:</b> {surveyText}
                         </div>
-                      </details>
+                      )}
                     </div>
                   );
                 })}
@@ -1114,19 +1341,12 @@ export function JantriBillWorkspace() {
               {searchResults.rows.length > limit && (
                 <button
                   type="button"
-                  onClick={() => setLimit((l) => l + 50)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  onClick={() => setLimit((l) => l + 30)}
+                  className="w-full rounded-xl bg-slate-100 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
                 >
-                  Show more ({searchResults.rows.length - limit} remaining)
+                  વધુ બતાવો · Show more ({searchResults.rows.length - limit} remaining)
                 </button>
               )}
-
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {(district === 'gn' || district === 'am' || district === 'an' || district === 'rk') &&
-                mode === 'town'
-                  ? 'Rs. per sq. m. Columns follow the positions in the PDF table; blank columns are not shown.'
-                  : FOOT[mode]}
-              </p>
             </>
           )}
         </div>
@@ -1137,7 +1357,7 @@ export function JantriBillWorkspace() {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
           {/* LEFT PANE: Collapsible Form Sections */}
           <div className="no-print space-y-4">
-            {/* Section 1: Land Value & Deed Calculator */}
+            {/* Section C: Land Value & Deed Calculator */}
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <button
                 type="button"
@@ -1153,7 +1373,7 @@ export function JantriBillWorkspace() {
                       Land Value &amp; Deed Calculator
                     </h2>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      જમીન મૂલ્ય અને દસ્તાવેજ ખર્ચ
+                      જમીન મૂલ્ય, મલ્ટી-રેટ અને દસ્તાવેજ ખર્ચ
                     </p>
                   </div>
                 </div>
@@ -1215,6 +1435,70 @@ export function JantriBillWorkspace() {
                     </div>
                   </div>
 
+                  {/* Extra Jantri Rate Rows */}
+                  {extraRates.length > 0 && (
+                    <div className="space-y-2.5">
+                      {extraRates.map((row) => (
+                        <div
+                          key={row.id}
+                          className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3 dark:border-slate-700 dark:bg-slate-800/50"
+                        >
+                          <div>
+                            <label className={labelCls}>Area (Sq.m)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              className={inputCls}
+                              value={row.area}
+                              onChange={(e) => updateExtraRateRow(row.id, 'area', e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Rate ₹/sq.m</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              className={inputCls}
+                              value={row.rate}
+                              onChange={(e) => updateExtraRateRow(row.id, 'rate', e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Multiplier</label>
+                            <select
+                              className={inputCls}
+                              value={row.mult}
+                              onChange={(e) => updateExtraRateRow(row.id, 'mult', e.target.value)}
+                            >
+                              <option value="2">×2</option>
+                              <option value="1.8">×1.8</option>
+                              <option value="1.5">×1.5</option>
+                              <option value="1">×1</option>
+                            </select>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeExtraRateRow(row.id)}
+                            className="text-right text-xs font-semibold text-rose-600 sm:col-span-3"
+                          >
+                            ✕ કાઢી નાખો · Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={addExtraRateRow}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-emerald-600 bg-emerald-50 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>બીજો જંત્રી ભાવ ઉમેરો · Add another jantri rate</span>
+                  </button>
+
                   <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="sm:col-span-2">
@@ -1239,9 +1523,12 @@ export function JantriBillWorkspace() {
                               <button
                                 key={pct}
                                 type="button"
-                                onClick={() => setStampDutyPct(pct)}
+                                onClick={() => {
+                                  setLeaseBill(null);
+                                  setStampDutyPct(pct);
+                                }}
                                 className={`rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
-                                  stampDutyPct === pct
+                                  stampDutyPct === pct && !leaseBill
                                     ? 'border-emerald-600 bg-emerald-600 text-white'
                                     : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                                 }`}
@@ -1257,7 +1544,10 @@ export function JantriBillWorkspace() {
                           step="0.1"
                           className={inputCls}
                           value={stampDutyPct}
-                          onChange={(e) => setStampDutyPct(e.target.value)}
+                          onChange={(e) => {
+                            setLeaseBill(null);
+                            setStampDutyPct(e.target.value);
+                          }}
                         />
                       </div>
 
@@ -1271,9 +1561,12 @@ export function JantriBillWorkspace() {
                               <button
                                 key={pct}
                                 type="button"
-                                onClick={() => setRegFeePct(pct)}
+                                onClick={() => {
+                                  setLeaseBill(null);
+                                  setRegFeePct(pct);
+                                }}
                                 className={`rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
-                                  regFeePct === pct
+                                  regFeePct === pct && !leaseBill
                                     ? 'border-amber-600 bg-amber-500 text-white'
                                     : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                                 }`}
@@ -1289,7 +1582,10 @@ export function JantriBillWorkspace() {
                           step="0.1"
                           className={inputCls}
                           value={regFeePct}
-                          onChange={(e) => setRegFeePct(e.target.value)}
+                          onChange={(e) => {
+                            setLeaseBill(null);
+                            setRegFeePct(e.target.value);
+                          }}
                         />
                       </div>
 
@@ -1321,7 +1617,124 @@ export function JantriBillWorkspace() {
               )}
             </div>
 
-            {/* Section 2: Property & Party Details */}
+            {/* Section D: Construction Value (2023) */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setOpenConstSection((v) => !v)}
+                className="flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
+                    D
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Construction Value (બાંધકામ મૂલ્ય ૨૦૨૩)
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {constOn ? `Added: ₹${inr(calcResult.constValue)}` : 'Optional · Click to add construction valuation'}
+                    </p>
+                  </div>
+                </div>
+                {openConstSection ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
+              </button>
+
+              {openConstSection && (
+                <div className="space-y-3 border-t border-slate-100 p-5 dark:border-slate-800">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={constOn}
+                      onChange={(e) => setConstOn(e.target.checked)}
+                    />
+                    <span>Add construction to bill (બાંધકામ ઉમેરો)</span>
+                  </label>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={labelCls}>Structure (બાંધકામ પ્રકાર)</label>
+                      <select
+                        className={inputCls}
+                        value={constType}
+                        onChange={(e) => setConstType(e.target.value as ConstType)}
+                      >
+                        {CONST_TYPES.map((ct) => (
+                          <option key={ct.id} value={ct.id}>
+                            {ct.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Location (વિસ્તાર)</label>
+                      <select
+                        className={inputCls}
+                        value={constZone}
+                        onChange={(e) => setConstZone(e.target.value as ConstZone)}
+                      >
+                        <option value="urban">શહેરી વિસ્તાર (Urban)</option>
+                        <option value="rural">ગ્રામ્ય વિસ્તાર (Rural)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Construction Area (ક્ષેત્રફળ)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        className={inputCls}
+                        value={constArea}
+                        onChange={(e) => setConstArea(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Area Unit (એકમ)</label>
+                      <select
+                        className={inputCls}
+                        value={constUnit}
+                        onChange={(e) => setConstUnit(e.target.value)}
+                      >
+                        <option value="1">Sq. Metre (ચો. મીટર)</option>
+                        <option value="0.092903">Sq. Foot (ચો. ફૂટ)</option>
+                        <option value="0.836127">Var / Sq. Yard (વાર)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Status (સ્થિતિ)</label>
+                      <select
+                        className={inputCls}
+                        value={constStage}
+                        onChange={(e) => setConstStage(e.target.value)}
+                      >
+                        <option value="100">Complete (પૂર્ણ બાંધકામ) 100%</option>
+                        <option value="50">Incomplete, no slab (સ્લેબ વગર) 50%</option>
+                        <option value="70">Incomplete, with slab (સ્લેબ સાથે) 70%</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Age in Years (ઉંમર, વર્ષ)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        className={inputCls}
+                        value={constAge}
+                        onChange={(e) => setConstAge(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  {constOn && (
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      {calcResult.constSqm.toFixed(2)} Sq.m × ₹{inr(calcResult.constRate)} × {calcResult.constStageNum}% − {calcResult.constDepPct}% depreciation = ₹{inr(calcResult.constValue)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Section B: Property & Party Details */}
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <button
                 type="button"
@@ -1420,7 +1833,7 @@ export function JantriBillWorkspace() {
               )}
             </div>
 
-            {/* Section 3: Firm & Bill Details (Auto-filled, collapsed by default) */}
+            {/* Section A: Firm & Bill Details */}
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <button
                 type="button"
@@ -1497,7 +1910,7 @@ export function JantriBillWorkspace() {
               )}
             </div>
 
-            {/* Section 4: Bill Options */}
+            {/* Section F: Bill Options */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">
                 Bill Options (બિલ સેટિંગ્સ)
@@ -1618,7 +2031,7 @@ export function JantriBillWorkspace() {
                   Live Bill Preview
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Enter area and rate, a deal price, or a professional fee to generate the formal bill.
+                  Enter area and rate, construction details, a deal price, or lease terms to generate the bill.
                 </p>
               </div>
             ) : (
@@ -1674,6 +2087,28 @@ export function JantriBillWorkspace() {
                         ? ` (${calcResult.L.area} ${inr(calcResult.areaNum)} ${calcResult.unitLabel}, ${calcResult.L.rate} ${inr(calcResult.effectiveRate)})`
                         : ''}
                     </p>
+                    {constOn && (
+                      <p>
+                        {billLang === 'gu' ? 'જમીન મૂલ્ય' : 'Land Value'}: <strong>₹{inr(calcResult.landValue)}</strong> +{' '}
+                        {billLang === 'gu' ? 'બાંધકામ મૂલ્ય' : 'Construction Value'}:{' '}
+                        <strong>₹{inr(calcResult.constValue)}</strong> ({calcResult.constSqm.toFixed(2)} Sq.m × ₹
+                        {inr(calcResult.constRate)}, {calcResult.constStageNum}%,{' '}
+                        {billLang === 'gu' ? 'ઘસારો' : 'dep.'} {calcResult.constDepPct}%)
+                      </p>
+                    )}
+                    {calcResult.parsedExtras.length > 0 && (
+                      <div className="space-y-0.5 text-[11px] text-slate-700">
+                        {[
+                          { area: calcResult.mainSqm, rate: Number(rateInput) || 0, mult: Number(multiplier) || 1, value: Math.round(calcResult.mainSqm * (Number(rateInput) || 0) * (Number(multiplier) || 1)) },
+                          ...calcResult.parsedExtras,
+                        ].map((e, idx) => (
+                          <div key={idx}>
+                            {billLang === 'gu' ? 'જંત્રી ભાવ' : 'Jantri rate'} {idx + 1}: {e.area.toFixed(2)} Sq.m × ₹
+                            {inr(e.rate)} × {e.mult} = <strong>₹{inr(e.value)}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {calcResult.dealVal > 0 && (
                       <p>
                         {calcResult.L.deal}: ₹{inr(calcResult.dealVal)}
@@ -1939,6 +2374,217 @@ export function JantriBillWorkspace() {
                       </tr>
                     ))
                   )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: LEASE CALCULATOR & GUJARAT STAMP ACT 2025 REFERENCE */}
+      {activeTab === 'lease' && (
+        <div className="no-print space-y-5">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4 dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              સહેલી ગણતરી / Easy Lease Calculator (ભાડાપટ્ટો)
+            </h2>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>૧. મિલકત · Property Type</label>
+                <select
+                  className={inputCls}
+                  value={lsType}
+                  onChange={(e) => setLsType(e.target.value as 'res' | 'com')}
+                >
+                  <option value="res">રહેણાંક / Residential</option>
+                  <option value="com">વાણીજ્ય / Commercial</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>૨. શરૂઆતનું માસિક ભાડું (₹) · Initial Monthly Rent</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className={inputCls}
+                  value={lsRent}
+                  onChange={(e) => setLsRent(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ભાવ વધારો (%) · Rent Hike %</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className={inputCls}
+                  value={lsHike}
+                  onChange={(e) => setLsHike(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>દર કેટલા વર્ષે · Every (Years)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className={inputCls}
+                  value={lsEvery}
+                  onChange={(e) => setLsEvery(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ડિપોઝિટ / Security Deposit (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className={inputCls}
+                  value={lsDep}
+                  onChange={(e) => setLsDep(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>૩. મુદ્દત · Quick Term</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { m: 11, label: '11 મહિના' },
+                    { m: 36, label: '3 વર્ષ' },
+                    { m: 60, label: '5 વર્ષ' },
+                    { m: 120, label: '10 વર્ષ' },
+                    { m: 360, label: '30 વર્ષ' },
+                  ].map((t) => (
+                    <button
+                      key={t.m}
+                      type="button"
+                      onClick={() => handleSetLeaseTerm(t.m)}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>વર્ષ · Years</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className={inputCls}
+                  value={lsYears}
+                  onChange={(e) => setLsYears(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>મહિના · Months</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className={inputCls}
+                  value={lsMonths}
+                  onChange={(e) => setLsMonths(e.target.value)}
+                />
+              </div>
+              {leaseCalc.showMarketValue && (
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>અવેજ / બજાર કીમત, જે વધુ હોય (₹) · Consideration / Market Value</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    className={inputCls}
+                    value={lsValue}
+                    onChange={(e) => setLsValue(e.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl bg-emerald-50 p-4 text-sm font-bold text-slate-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+              {!leaseCalc.valid ? (
+                <p>{leaseCalc.message}</p>
+              ) : (
+                <div className="space-y-1">
+                  {leaseCalc.y >= 1 && <p>સરેરાશ વાર્ષિક ભાડું: ₹{inr(leaseCalc.avg)}</p>}
+                  <p>
+                    સ્ટેમ્પ ડ્યુટી: ₹{inr(leaseCalc.duty)}
+                    {leaseCalc.depDuty > 0 && ` (ડિપોઝિટ પર 4.9% = ₹${inr(leaseCalc.depDuty)} સહિત)`}
+                  </p>
+                  <p>
+                    નોંધણી ફી: {leaseCalc.y < 1 ? 'કુલ ભાડું' : 'સરેરાશ વાર્ષિક ભાડું'} ₹{inr(leaseCalc.base)} ×{' '}
+                    {leaseCalc.times} × 1% = ₹{inr(leaseCalc.reg)}
+                  </p>
+                  <p className="text-base text-emerald-800 dark:text-emerald-300">
+                    કુલ સરકારી ખર્ચ: ₹{inr(leaseCalc.total)}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddLeaseToBill}
+              className="w-full rounded-xl bg-emerald-700 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-600"
+            >
+              બિલમાં ઉમેરો / Add Lease to Bill
+            </button>
+          </div>
+
+          {/* Gujarat Stamp Amendment Act 2025 Reference Table */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4 dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="rounded-lg bg-lime-100 p-2 text-center text-xs font-bold text-slate-900 sm:text-sm">
+              ગુજરાત સ્ટેમ્પ સુધારા અધિનિયમ, ૨૦૨૫ મુજબ સ્ટેમ્પ ડ્યુટીના દરો દર્શાવતું કોષ્ટક
+            </h3>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] border-collapse text-xs">
+                <thead>
+                  <tr>
+                    <th colSpan={4} className="border border-slate-400 bg-rose-100 p-2 text-slate-900">
+                      આર્ટીકલ-૩૦ (ભાડાપટ્ટો / Lease)
+                    </th>
+                  </tr>
+                  <tr className="bg-sky-100 text-slate-900">
+                    <th className="border border-slate-400 p-2">ભાડાપટ્ટાની મુદ્દત</th>
+                    <th className="border border-slate-400 p-2">સ્ટેમ્પ ડ્યુટી</th>
+                    <th className="border border-slate-400 p-2">નોંધણી ફી મુદ્દત</th>
+                    <th className="border border-slate-400 p-2">નોંધણી ફી</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="border border-slate-400 p-2">૧ વર્ષથી ઓછી</td>
+                    <td className="border border-slate-400 p-2">રહેણાંક: ₹૭૦૦/- ફિક્સ · વાણીજ્ય: ₹૧૪૦૦/- ફિક્સ</td>
+                    <td className="border border-slate-400 p-2">૧ વર્ષથી ઓછી</td>
+                    <td className="border border-slate-400 p-2">કુલ ભાડાની રકમ ઉપર ૧%</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-slate-400 p-2">૧ થી ૫ વર્ષ</td>
+                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૧.૪% (રહેણાંક ઓછામાં ઓછા ₹૧૪૦૦, વાણીજ્ય ₹૭૦૦૦)</td>
+                    <td className="border border-slate-400 p-2">૧ થી ૧૦ વર્ષ</td>
+                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૧%</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-slate-400 p-2">૫ થી ૧૫ વર્ષ</td>
+                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૨.૮% (ઓછામાં ઓછા ₹૧૪,૦૦૦/-)</td>
+                    <td className="border border-slate-400 p-2">૧૦ થી ૩૦ વર્ષ</td>
+                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૨ ગણી રકમ ઉપર ૧%</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-slate-400 p-2">૧૫ થી ૩૦ વર્ષ</td>
+                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૪.૨% (ઓછામાં ઓછા ₹૨૮,૦૦૦/-)</td>
+                    <td className="border border-slate-400 p-2">૩૦ થી ૯૮ વર્ષ</td>
+                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૩ ગણી રકમ ઉપર ૧%</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-slate-400 p-2">૩૦ થી ૯૯ વર્ષ / ૯૯+ વર્ષ</td>
+                    <td className="border border-slate-400 p-2">અવેજ/બજાર કીમતના ૩.૫% (૯૯+ વર્ષ માટે ૪.૯%)</td>
+                    <td className="border border-slate-400 p-2">૯૮ વર્ષથી વધુ</td>
+                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૫ ગણી રકમ ઉપર ૧%</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
