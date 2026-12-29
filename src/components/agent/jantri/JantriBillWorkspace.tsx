@@ -2146,214 +2146,208 @@ export function JantriBillWorkspace() {
               <div
                 id="jantri-formal-bill"
                 lang={billLang}
-                style={{ fontFamily: 'Georgia, "Noto Sans Gujarati", serif' }}
                 className="rounded-2xl border border-slate-300 bg-white p-6 text-sm text-slate-900 shadow-md sm:p-8"
               >
-                <div className="border-b-4 border-double border-emerald-900 pb-3 text-center">
-                  <h3 className="text-xl font-bold text-slate-900">{firmName.trim() || calcResult.L.firm}</h3>
-                  {firmAddr.trim() && <div className="mt-0.5 text-xs text-slate-700">{firmAddr.trim()}</div>}
-                  {firmMob.trim() && (
-                    <div className="mt-0.5 text-xs text-slate-700">
-                      {calcResult.L.mob}: {firmMob.trim()}
-                    </div>
+                {/* Letterhead */}
+                <div className="mb-4 border-b-4 border-double border-emerald-900 pb-4 text-center">
+                  <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-emerald-700">
+                    RV GROUP LTD &bull; GUJARAT REAL ESTATE &amp; LEGAL BILLING
+                  </div>
+                  <h3 className="font-serif text-xl font-extrabold leading-tight text-slate-900 sm:text-2xl">
+                    {firmName.trim() || calcResult.L.firm}
+                  </h3>
+                  {(firmAddr.trim() || firmMob.trim()) && (
+                    <p className="mt-1 text-xs text-slate-600">
+                      {firmAddr.trim()}
+                      {firmAddr.trim() && firmMob.trim() ? ' | ' : ''}
+                      {firmMob.trim() ? `Mo: +91 ${firmMob.trim()}` : ''}
+                    </p>
                   )}
                 </div>
 
-                <h4 className="my-3.5 text-center text-base font-bold text-emerald-950 underline">
-                  {calcResult.kind}
-                </h4>
-
-                <div className="flex flex-wrap justify-between gap-2 text-xs">
-                  <div>
-                    <span className="font-semibold">{calcResult.L.no}</span> {billNo.trim() || '______'}
-                  </div>
-                  <div>
-                    <span className="font-semibold">{calcResult.L.date}:</span> {calcResult.formattedDate || '______'}
+                {/* Bill Title & Meta */}
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-800">{calcResult.kind}</span>
+                  <div className="flex items-center gap-4 text-slate-700">
+                    <span>
+                      <strong>{calcResult.L.no}:</strong> {billNo.trim() || '______'}
+                    </span>
+                    <span>
+                      <strong>{calcResult.L.date}:</strong> {calcResult.formattedDate || '______'}
+                    </span>
                   </div>
                 </div>
 
-                <p className="mt-2 text-xs">
-                  <span className="font-semibold">{calcResult.L.to}:</span> {buyer.trim() || '______________________'}
-                </p>
+                {/* Party & Property Grid */}
+                <div className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <p>
+                      <span className="text-slate-500">
+                        {billLang === 'gu' ? 'ખરીદનાર (પક્ષકાર):' : 'Buyer / Client:'}
+                      </span>{' '}
+                      <strong className="text-slate-900">{buyer.trim() || '-'}</strong>
+                    </p>
+                    <p>
+                      <span className="text-slate-500">{calcResult.L.seller}:</span>{' '}
+                      <strong className="text-slate-900">{seller.trim() || '-'}</strong>
+                    </p>
+                    <p>
+                      <span className="text-slate-500">
+                        {billLang === 'gu' ? 'દસ્તાવેજ પ્રકાર:' : 'Deed Type (Vigat):'}
+                      </span>{' '}
+                      <strong>
+                        {vigat.trim() || 'VECHAN'}
+                        {remarks.trim() ? ` (${remarks.trim()})` : ''}
+                      </strong>
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <p>
+                      <span className="text-slate-500">
+                        {billLang === 'gu' ? 'મિલકતની વિગત:' : 'Property Location:'}
+                      </span>{' '}
+                      <strong className="text-slate-900">
+                        {[propVillage.trim(), propTaluka.trim(), propDistrict.trim()].filter(Boolean).join(', ') || '-'}
+                      </strong>
+                    </p>
+                    <p>
+                      <span className="text-slate-500">{calcResult.L.sn}:</span>{' '}
+                      <strong>{propSurvey.trim() || '-'}</strong>
+                    </p>
+                    <p>
+                      <span className="text-slate-500">
+                        {billLang === 'gu' ? 'દસ્તાવેજ / નોંધ નં.:' : 'Doc / Nondh No.:'}
+                      </span>{' '}
+                      <strong>
+                        {docNo.trim() || '-'} / {nondhNo.trim() || '-'}
+                      </strong>
+                    </p>
+                  </div>
+                </div>
 
-                {(docNo.trim() || nondhNo.trim()) && (
-                  <p className="mt-1 text-xs">
-                    {[
-                      docNo.trim() ? `${calcResult.L.dn} ${docNo.trim()}` : '',
-                      nondhNo.trim() ? `${calcResult.L.nd} ${nondhNo.trim()}` : '',
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
+                {/* 3-Box Valuation Strip */}
+                <div className="mb-4 grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="rounded-lg border border-slate-200 p-2">
+                    <span className="block text-[10px] text-slate-500">{calcResult.L.area}</span>
+                    <strong className="text-slate-900">
+                      {calcResult.areaSqm.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Sq.m
+                    </strong>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 p-2">
+                    <span className="block text-[10px] text-slate-500">{calcResult.L.jantri}</span>
+                    <strong className="text-slate-900">₹{inr(calcResult.jantriValue)}</strong>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-2">
+                    <span className="block text-[10px] text-emerald-900">{calcResult.L.base}</span>
+                    <strong className="text-emerald-900">₹{inr(calcResult.baseAmount)}</strong>
+                  </div>
+                </div>
+
+                {constOn && (
+                  <p className="mb-3 text-xs text-slate-700">
+                    {billLang === 'gu' ? 'જમીન મૂલ્ય' : 'Land Value'} (×{multiplier}):{' '}
+                    <strong>₹{inr(calcResult.landValue)}</strong> +{' '}
+                    {billLang === 'gu' ? 'બાંધકામ મૂલ્ય' : 'Construction Value'}:{' '}
+                    <strong>₹{inr(calcResult.constValue)}</strong> ({calcResult.constSqm.toFixed(2)} Sq.m × ₹
+                    {inr(calcResult.constRate)}, {calcResult.constStageNum}%,{' '}
+                    {billLang === 'gu' ? 'ઘસારો' : 'dep.'} {calcResult.constDepPct}%)
                   </p>
                 )}
 
-                {calcResult.baseAmount > 0 && (
-                  <div className="mt-2 space-y-1 text-xs">
-                    <p>
-                      {calcResult.L.jantri}: ₹{inr(calcResult.jantriValue)}
-                      {calcResult.areaNum > 0
-                        ? ` (${calcResult.L.area} ${inr(calcResult.areaNum)} ${calcResult.unitLabel}, ${calcResult.L.rate} ${inr(calcResult.effectiveRate)})`
-                        : ''}
-                    </p>
-                    {constOn && (
-                      <p>
-                        {billLang === 'gu' ? 'જમીન મૂલ્ય' : 'Land Value'}: <strong>₹{inr(calcResult.landValue)}</strong> +{' '}
-                        {billLang === 'gu' ? 'બાંધકામ મૂલ્ય' : 'Construction Value'}:{' '}
-                        <strong>₹{inr(calcResult.constValue)}</strong> ({calcResult.constSqm.toFixed(2)} Sq.m × ₹
-                        {inr(calcResult.constRate)}, {calcResult.constStageNum}%,{' '}
-                        {billLang === 'gu' ? 'ઘસારો' : 'dep.'} {calcResult.constDepPct}%)
-                      </p>
-                    )}
-                    {calcResult.parsedExtras.length > 0 && (
-                      <div className="space-y-0.5 text-[11px] text-slate-700">
-                        {[
-                          { area: calcResult.mainSqm, rate: Number(rateInput) || 0, mult: Number(multiplier) || 1, value: Math.round(calcResult.mainSqm * (Number(rateInput) || 0) * (Number(multiplier) || 1)) },
-                          ...calcResult.parsedExtras,
-                        ].map((e, idx) => (
-                          <div key={idx}>
-                            {billLang === 'gu' ? 'જંત્રી ભાવ' : 'Jantri rate'} {idx + 1}: {e.area.toFixed(2)} Sq.m × ₹
-                            {inr(e.rate)} × {e.mult} = <strong>₹{inr(e.value)}</strong>
-                          </div>
-                        ))}
+                {calcResult.parsedExtras.length > 0 && (
+                  <div className="mb-3 space-y-0.5 text-xs text-slate-700">
+                    {[
+                      {
+                        area: calcResult.mainSqm,
+                        rate: Number(rateInput) || 0,
+                        mult: Number(multiplier) || 1,
+                        value: Math.round(calcResult.mainSqm * (Number(rateInput) || 0) * (Number(multiplier) || 1)),
+                      },
+                      ...calcResult.parsedExtras,
+                    ].map((e, idx) => (
+                      <div key={idx}>
+                        {billLang === 'gu' ? 'જંત્રી ભાવ' : 'Jantri rate'} {idx + 1}:{' '}
+                        {e.area.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Sq.m × ₹{inr(e.rate)} × {e.mult} ={' '}
+                        <strong>₹{inr(e.value)}</strong>
                       </div>
-                    )}
-                    {calcResult.dealVal > 0 && (
-                      <p>
-                        {calcResult.L.deal}: ₹{inr(calcResult.dealVal)}
-                      </p>
-                    )}
-                    <p>
-                      {calcResult.L.base}: ₹{inr(calcResult.baseAmount)}
-                    </p>
+                    ))}
                   </div>
                 )}
 
-                <table className="my-3 w-full border-collapse text-xs">
+                {/* 2-Column Financial Table */}
+                <table className="mb-4 w-full border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="bg-slate-50">
-                      <th className="border border-slate-900 px-2 py-1.5 text-left">{calcResult.L.sr}</th>
-                      <th className="border border-slate-900 px-2 py-1.5 text-left">{calcResult.L.part}</th>
-                      <th className="border border-slate-900 px-2 py-1.5 text-right">{calcResult.L.amt}</th>
+                    <tr className="bg-slate-900 text-white">
+                      <th className="rounded-tl-lg px-3 py-2 text-left font-semibold">
+                        {billLang === 'gu' ? 'વિગત (Particulars)' : 'Particulars'}
+                      </th>
+                      <th className="w-36 rounded-tr-lg px-3 py-2 text-right font-semibold">
+                        {calcResult.L.amt}
+                      </th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {(() => {
-                      let sr = 0;
-                      return (
-                        <>
-                          {calcResult.govItems.length > 0 && (
-                            <>
-                              <tr className="font-bold">
-                                <td colSpan={3} className="border border-slate-900 px-2 py-1.5">
-                                  {calcResult.L.gov}
-                                </td>
-                              </tr>
-                              {calcResult.govItems.map((item, i) => (
-                                <tr key={`g-${i}`}>
-                                  <td className="border border-slate-900 px-2 py-1.5">{++sr}</td>
-                                  <td className="border border-slate-900 px-2 py-1.5">{item.label}</td>
-                                  <td className="border border-slate-900 px-2 py-1.5 text-right whitespace-nowrap">
-                                    {inr(item.amount)}
-                                  </td>
-                                </tr>
-                              ))}
-                              <tr className="font-bold">
-                                <td className="border border-slate-900 px-2 py-1.5" />
-                                <td className="border border-slate-900 px-2 py-1.5">{calcResult.L.sub}</td>
-                                <td className="border border-slate-900 px-2 py-1.5 text-right whitespace-nowrap">
-                                  {inr(calcResult.govSum)}
-                                </td>
-                              </tr>
-                            </>
-                          )}
-
-                          {calcResult.profItems.length > 0 && (
-                            <>
-                              <tr className="font-bold">
-                                <td colSpan={3} className="border border-slate-900 px-2 py-1.5">
-                                  {calcResult.L.prof}
-                                </td>
-                              </tr>
-                              {calcResult.profItems.map((item, i) => (
-                                <tr key={`p-${i}`}>
-                                  <td className="border border-slate-900 px-2 py-1.5">{++sr}</td>
-                                  <td className="border border-slate-900 px-2 py-1.5">{item.label}</td>
-                                  <td className="border border-slate-900 px-2 py-1.5 text-right whitespace-nowrap">
-                                    {inr(item.amount)}
-                                  </td>
-                                </tr>
-                              ))}
-                              <tr className="font-bold">
-                                <td className="border border-slate-900 px-2 py-1.5" />
-                                <td className="border border-slate-900 px-2 py-1.5">{calcResult.L.sub}</td>
-                                <td className="border border-slate-900 px-2 py-1.5 text-right whitespace-nowrap">
-                                  {inr(calcResult.profSum)}
-                                </td>
-                              </tr>
-                            </>
-                          )}
-
-                          <tr className="bg-slate-50 font-bold">
-                            <td className="border border-slate-900 px-2 py-1.5" />
-                            <td className="border border-slate-900 px-2 py-1.5">{calcResult.L.total}</td>
-                            <td className="border border-slate-900 px-2 py-1.5 text-right whitespace-nowrap">
-                              {inr(calcResult.total)}
-                            </td>
-                          </tr>
-
-                          {calcResult.adv > 0 && (
-                            <>
-                              <tr>
-                                <td className="border border-slate-900 px-2 py-1.5" />
-                                <td className="border border-slate-900 px-2 py-1.5 text-emerald-800">{calcResult.L.adv}</td>
-                                <td className="border border-slate-900 px-2 py-1.5 text-right text-emerald-800 whitespace-nowrap">
-                                  {inr(calcResult.adv)}
-                                </td>
-                              </tr>
-                              <tr className="bg-emerald-50 font-bold text-emerald-950">
-                                <td className="border border-slate-900 px-2 py-1.5" />
-                                <td className="border border-slate-900 px-2 py-1.5">
-                                  {calcResult.adv > calcResult.total ? calcResult.L.refund : calcResult.L.due}
-                                </td>
-                                <td className="border border-slate-900 px-2 py-1.5 text-right whitespace-nowrap">
-                                  {inr(calcResult.balance)}
-                                </td>
-                              </tr>
-                            </>
-                          )}
-                        </>
-                      );
-                    })()}
+                  <tbody className="divide-y divide-slate-200 border-x border-b border-slate-200">
+                    {calcResult.govItems.map((item, i) => (
+                      <tr key={`g-${i}`}>
+                        <td className="px-3 py-2">{item.label}</td>
+                        <td className="px-3 py-2 text-right font-medium whitespace-nowrap">
+                          ₹{inr(item.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                    {calcResult.profItems.map((item, i) => (
+                      <tr key={`p-${i}`}>
+                        <td className="px-3 py-2">{item.label}</td>
+                        <td className="px-3 py-2 text-right font-medium whitespace-nowrap">
+                          ₹{inr(item.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="bg-slate-50 font-bold">
+                      <td className="px-3 py-2">
+                        {billLang === 'gu' ? 'કુલ બિલ રકમ' : 'Grand Total'}
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap">₹{inr(calcResult.total)}</td>
+                    </tr>
+                    {calcResult.adv > 0 && (
+                      <tr>
+                        <td className="px-3 py-2 text-emerald-700">{calcResult.L.adv}</td>
+                        <td className="px-3 py-2 text-right font-medium text-emerald-700 whitespace-nowrap">
+                          - ₹{inr(calcResult.adv)}
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="bg-emerald-50 text-sm font-extrabold text-emerald-900 sm:text-base">
+                      <td className="px-3 py-2.5">
+                        {calcResult.adv > calcResult.total ? calcResult.L.refund : calcResult.L.due}
+                      </td>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        ₹{inr(calcResult.balance)}
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
 
-                <div className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs">
-                  <span className="font-bold text-amber-900">
-                    {calcResult.adv > 0
-                      ? calcResult.adv > calcResult.total
-                        ? calcResult.L.refund
-                        : calcResult.L.due
-                      : calcResult.L.tot}{' '}
-                    {calcResult.L.words}:
+                {/* Amount in Words */}
+                <div className="mb-6 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs">
+                  <span className="font-semibold text-amber-900">
+                    {billLang === 'gu' ? 'અંકે રૂપિયા:' : 'Amount in Words:'}
                   </span>{' '}
                   <span className="italic text-slate-800">{calcResult.wordsText}</span>
                 </div>
 
-                <div className="sign-block mt-12 text-right text-xs">
-                  <div>______________________</div>
-                  <div className="font-semibold">
-                    {calcResult.L.forf} {firmName.trim() || calcResult.L.firm}
+                {/* Disclaimer & Signature */}
+                <div className="sign-block flex items-end justify-between gap-4 border-t border-slate-200 pt-4">
+                  <p className="max-w-[62%] text-[10px] leading-relaxed text-slate-500">
+                    {calcResult.L.note}
+                  </p>
+                  <div className="text-center">
+                    <div className="h-10" />
+                    <div className="border-t border-slate-400 px-4 pt-1 text-xs font-semibold text-slate-900">
+                      {calcResult.L.auth}
+                    </div>
                   </div>
-                  <div>{calcResult.L.auth}</div>
                 </div>
-
-                {!calcResult.isFinal && (
-                  <p className="mt-4 text-xs font-bold text-amber-800">{calcResult.L.tempNote}</p>
-                )}
-
-                <p className="mt-4 border-t border-slate-300 pt-2 text-[11px] text-slate-600">
-                  {calcResult.L.note}
-                </p>
               </div>
             )}
           </div>

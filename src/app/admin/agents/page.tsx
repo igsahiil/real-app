@@ -26,6 +26,7 @@ interface AgentRow {
   bio?: string;
   verificationStatus: 'pending' | 'approved' | 'rejected' | 'suspended';
   rejectionReason?: string;
+  jantriEnabled?: boolean;
   userId?: {
     _id: string;
     name: string;
@@ -81,6 +82,27 @@ export default function AdminAgentsPage() {
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message: string }).message)
           : 'Approval failed';
+      alert(msg);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleToggleJantri = async (agentId: string, nextValue: boolean) => {
+    setActionLoading(agentId);
+    try {
+      await api.patch(`/api/v1/admin/agents/${agentId}/jantri`, { jantriEnabled: nextValue });
+      setAgents((prev) =>
+        prev.map((a) => (a._id === agentId ? { ...a, jantriEnabled: nextValue } : a))
+      );
+      if (selectedAgent?._id === agentId) {
+        setSelectedAgent((prev) => (prev ? { ...prev, jantriEnabled: nextValue } : null));
+      }
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: string }).message)
+          : 'Failed to update Jantri access';
       alert(msg);
     } finally {
       setActionLoading(null);
@@ -176,6 +198,7 @@ export default function AdminAgentsPage() {
               <th className="px-5 py-3.5 font-semibold">Agency &amp; License</th>
               <th className="px-5 py-3.5 font-semibold">Contact</th>
               <th className="px-5 py-3.5 font-semibold">Status</th>
+              <th className="px-5 py-3.5 font-semibold">Jantri Access</th>
               <th className="px-5 py-3.5 font-semibold">Applied</th>
               <th className="px-5 py-3.5 text-right font-semibold">Actions</th>
             </tr>
@@ -220,6 +243,25 @@ export default function AdminAgentsPage() {
                 </td>
                 <td className="px-5 py-4">
                   <StatusBadge status={ag.verificationStatus} />
+                </td>
+                <td className="px-5 py-4">
+                  <button
+                    type="button"
+                    disabled={actionLoading === ag._id}
+                    onClick={() => handleToggleJantri(ag._id, !ag.jantriEnabled)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-50 ${
+                      ag.jantriEnabled
+                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-400'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        ag.jantriEnabled ? 'bg-emerald-500' : 'bg-slate-400'
+                      }`}
+                    />
+                    <span>{ag.jantriEnabled ? 'Enabled' : 'Disabled'}</span>
+                  </button>
                 </td>
                 <td className="px-5 py-4 text-slate-400 tabular-nums">
                   {new Date(ag.createdAt).toLocaleDateString()}
@@ -328,6 +370,28 @@ export default function AdminAgentsPage() {
                   <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
                     {selectedAgent.userId?.email}
                   </p>
+                </div>
+                <div className="col-span-2 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-900">
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      Jantri &amp; Advocate Bill Access
+                    </span>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Allow this agent to use Jantri Finder &amp; Bill Generator
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={actionLoading === selectedAgent._id}
+                    onClick={() => handleToggleJantri(selectedAgent._id, !selectedAgent.jantriEnabled)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+                      selectedAgent.jantriEnabled
+                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {selectedAgent.jantriEnabled ? 'Enabled' : 'Disabled'}
+                  </button>
                 </div>
               </div>
 

@@ -21,6 +21,7 @@ export interface AgentProfile {
   bio?: string;
   verificationStatus: 'pending' | 'approved' | 'rejected' | 'suspended';
   rejectionReason?: string;
+  jantriEnabled?: boolean;
 }
 
 export type PropertyListingType = 'sale' | 'rent' | 'lease';

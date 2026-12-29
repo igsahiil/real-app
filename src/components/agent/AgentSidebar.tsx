@@ -38,6 +38,8 @@ export function AgentSidebar() {
     };
   }, [user, pathname]);
 
+  const canAccessJantri = user?.role === 'admin' || Boolean(agentProfile?.jantriEnabled);
+
   const navItems = [
     {
       label: 'Properties',
@@ -53,13 +55,17 @@ export function AgentSidebar() {
       active: pathname.startsWith('/agent/inquiries'),
       badge: newLeadsCount > 0 ? newLeadsCount : null,
     },
-    {
-      label: 'Jantri & Advocate Bill',
-      href: '/agent/jantri-bill',
-      icon: Calculator,
-      active: pathname.startsWith('/agent/jantri-bill'),
-      badge: null as number | null,
-    },
+    ...(canAccessJantri
+      ? [
+          {
+            label: 'Jantri & Advocate Bill',
+            href: '/agent/jantri-bill',
+            icon: Calculator,
+            active: pathname.startsWith('/agent/jantri-bill'),
+            badge: null as number | null,
+          },
+        ]
+      : []),
     {
       label: 'Account Details',
       href: '/agent/account',
