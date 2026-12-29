@@ -19,7 +19,6 @@ import {
   Save,
   Scale,
   Search,
-  Trash2,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
