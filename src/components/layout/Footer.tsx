@@ -73,7 +73,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/legal-help" className="font-semibold text-[#D4AF37] transition hover:text-amber-300">
-                  Consultation (7/12)
+                  Consultation
                 </Link>
               </li>
               <li>
