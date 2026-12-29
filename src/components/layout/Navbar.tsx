@@ -109,7 +109,7 @@ export function Navbar() {
                   : 'text-slate-600 hover:text-black dark:text-slate-300 dark:hover:text-white'
               }`}
             >
-              <span>TVA Consultation</span>
+              <span>Consultation</span>
               <span className="rounded bg-[#0B192C] px-1.5 py-0.5 text-[9px] font-bold text-[#D4AF37]">
                 7/12
               </span>
@@ -361,7 +361,7 @@ export function Navbar() {
             >
               <span className="flex items-center gap-3">
                 <Shield className="h-4 w-4 text-slate-400" />
-                <span>TVA Consultation</span>
+                <span>Consultation</span>
               </span>
               <span className="rounded bg-[#0B192C] px-1.5 py-0.5 text-[9px] font-bold text-[#D4AF37]">
                 7/12

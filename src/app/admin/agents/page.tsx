@@ -374,7 +374,7 @@ export default function AdminAgentsPage() {
                 <div className="col-span-2 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-900">
                   <div>
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Jantri &amp; Advocate Bill Access
+                      Jantri &amp; Bill Access
                     </span>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       Allow this agent to use Jantri Finder &amp; Bill Generator

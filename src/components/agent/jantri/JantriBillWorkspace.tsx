@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { WhatsAppIcon } from '@/components/property/WhatsAppShareButton';
 import {
   AlertTriangle,
   Building2,
@@ -18,7 +20,6 @@ import {
   Save,
   Scale,
   Search,
-  Share2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -121,6 +122,7 @@ interface SavedBillRecord {
 }
 
 const BILLS_STORAGE_KEY = 'tb_jantri_bills_v1';
+const JANTRI_HANDOFF_KEY = 'tb_jantri_handoff_v1';
 
 const REGISTER_HEAD: XlsxRow = [
   'DATE',
@@ -141,10 +143,13 @@ function getTodayDateString(): string {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-export function JantriBillWorkspace() {
+export function JantriBillWorkspace({ section }: { section?: 'jantri' | 'bill' }) {
+  const router = useRouter();
   const { user, agentProfile } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'register' | 'lease'>('search');
+  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'register' | 'lease'>(
+    section === 'bill' ? 'calc' : 'search'
+  );
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -321,7 +326,9 @@ export function JantriBillWorkspace() {
   const talukas = useMemo(() => {
     if (!dataset || isZoneMode) return [];
     const list = mode === 'agri' ? dataset.agri : dataset.na;
-    return [...new Set(list.map((x) => x[0]))].sort();
+    return [...new Set(list.map((x) => x[0]))].sort((a, b) =>
+      a.localeCompare(b, 'en', { sensitivity: 'base' })
+    );
   }, [dataset, mode, isZoneMode]);
 
   useEffect(() => {
@@ -341,6 +348,7 @@ export function JantriBillWorkspace() {
       const zMap = mode === 'amc' ? dataset.amc || {} : dataset.town || {};
       return Object.keys(zMap)
         .filter((t) => !vq || t.toLowerCase().includes(vq))
+        .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
         .map((t) => ({ key: t, label: t }));
     }
     const list = mode === 'agri' ? dataset.agri : dataset.na;
@@ -349,16 +357,18 @@ export function JantriBillWorkspace() {
       return list
         .map((x, idx) => ({
           key: String(idx),
-          label: `${x[1]} (${TGU[x[0]] ? `${TGU[x[0]]} · ${x[0]}` : x[0]})`,
+          label: `${x[1]} (${TGU[x[0]] ? `${x[0]} · ${TGU[x[0]]}` : x[0]})`,
           rawVillage: x[1],
           taluka: x[0],
         }))
         .filter((x) => x.rawVillage.toLowerCase().includes(vq))
+        .sort((a, b) => a.rawVillage.localeCompare(b.rawVillage, 'en', { sensitivity: 'base' }))
         .map(({ key, label }) => ({ key, label }));
     }
     return list
       .map((x, idx) => ({ key: String(idx), label: x[1], taluka: x[0] }))
       .filter((x) => x.taluka === selectedTaluka)
+      .sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }))
       .map(({ key, label }) => ({ key, label }));
   }, [dataset, mode, isZoneMode, selectedTaluka, villageQuery]);
 
@@ -464,21 +474,73 @@ export function JantriBillWorkspace() {
     (rate: number, label: string, multVal = 2, surveyOverride?: string) => {
       if (!rate) return;
       const distName = DISTRICTS.find((d) => d.id === district)?.name || '';
+      const resolvedTaluka = isZoneMode ? '' : selectedTaluka;
+      const resolvedSurvey = surveyOverride || surveyQuery.trim();
+      if (section === 'jantri') {
+        try {
+          sessionStorage.setItem(
+            JANTRI_HANDOFF_KEY,
+            JSON.stringify({
+              rate,
+              multVal,
+              district: distName,
+              taluka: resolvedTaluka,
+              village: currentVillageName,
+              survey: resolvedSurvey,
+              label,
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
+        router.push('/agent/bill?fromJantri=1');
+        return;
+      }
       setRateInput(String(rate));
       setMultiplier(String(multVal));
       setPropDistrict(distName);
-      setPropTaluka(isZoneMode ? '' : selectedTaluka);
+      setPropTaluka(resolvedTaluka);
       setPropVillage(currentVillageName);
-      if (surveyOverride) {
-        setPropSurvey(surveyOverride);
-      } else if (surveyQuery.trim()) {
-        setPropSurvey(surveyQuery.trim());
+      if (resolvedSurvey) {
+        setPropSurvey(resolvedSurvey);
       }
       setActiveTab('calc');
       showToast(`Transferred ₹${inr(rate)}/sq.m (${label}) to Calculator`);
     },
-    [district, isZoneMode, selectedTaluka, currentVillageName, surveyQuery, showToast]
+    [district, isZoneMode, selectedTaluka, currentVillageName, surveyQuery, section, router, showToast]
   );
+
+  useEffect(() => {
+    if (section !== 'bill' || typeof window === 'undefined') return;
+    try {
+      const raw = sessionStorage.getItem(JANTRI_HANDOFF_KEY);
+      if (!raw) return;
+      const payload = JSON.parse(raw) as {
+        rate?: number;
+        multVal?: number;
+        district?: string;
+        taluka?: string;
+        village?: string;
+        survey?: string;
+        label?: string;
+      };
+      if (payload.rate) setRateInput(String(payload.rate));
+      if (payload.multVal) setMultiplier(String(payload.multVal));
+      if (payload.district) setPropDistrict(payload.district);
+      if (payload.taluka !== undefined) setPropTaluka(payload.taluka);
+      if (payload.village) setPropVillage(payload.village);
+      if (payload.survey) setPropSurvey(payload.survey);
+      sessionStorage.removeItem(JANTRI_HANDOFF_KEY);
+      setActiveTab('calc');
+      if (payload.rate) {
+        showToast(
+          `Loaded ₹${inr(payload.rate)}/sq.m${payload.label ? ` (${payload.label})` : ''} into Bill Generator`
+        );
+      }
+    } catch {
+      // ignore invalid handoff payload
+    }
+  }, [section, showToast]);
 
   const handleSelectProperty = (propId: string) => {
     setSelectedPropertyId(propId);
@@ -996,69 +1058,85 @@ export function JantriBillWorkspace() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-extrabold tracking-tight text-white">
-              Gujarat Jantri &amp; Legal Billing Suite
+              {section === 'jantri'
+                ? 'Gujarat Jantri Value Finder'
+                : section === 'bill'
+                  ? 'Gujarat Deed Bill Generator'
+                  : 'Gujarat Jantri & Billing Suite'}
             </h1>
             <span className="rounded-full border border-emerald-700/60 bg-emerald-900/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
               24 Districts · ASR 2011 / 2023
             </span>
           </div>
           <p className="mt-0.5 text-xs text-slate-300">
-            ગુજરાત જંત્રી ભાવ શોધક, બાંધકામ અને જમીન મૂલ્ય કેલ્ક્યુલેટર, ભાડાપટ્ટો અને દસ્તાવેજ બિલ
+            {section === 'jantri'
+              ? 'Jantri Rate Lookup, Survey Search & Lease Calculator (જંત્રી ભાવ શોધક અને ભાડાપટ્ટો)'
+              : section === 'bill'
+                ? 'Land & Construction Valuation, Stamp Duty & Deed Bill Generator (દસ્તાવેજ બિલ અને રજિસ્ટર)'
+                : 'Jantri Rate Lookup, Valuation Calculator, Lease & Deed Bill (જંત્રી ભાવ શોધક અને દસ્તાવેજ બિલ)'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-800/80 p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('search')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              activeTab === 'search'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-            }`}
-          >
-            <Search className="h-3.5 w-3.5" />
-            <span>1. Jantri Finder</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('calc')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              activeTab === 'calc'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-            }`}
-          >
-            <Calculator className="h-3.5 w-3.5" />
-            <span>2. Calculator &amp; Bill</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('register')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              activeTab === 'register'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-            }`}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            <span>3. Bill Register</span>
-            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
-              {savedBills.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('lease')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              activeTab === 'lease'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-            }`}
-          >
-            <Scale className="h-3.5 w-3.5" />
-            <span>4. Lease / ભાડાપટ્ટો</span>
-          </button>
+          {section !== 'bill' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('search')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                activeTab === 'search'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+              }`}
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Jantri Finder</span>
+            </button>
+          )}
+          {section !== 'jantri' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('calc')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                activeTab === 'calc'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+              }`}
+            >
+              <Calculator className="h-3.5 w-3.5" />
+              <span>Bill Generator</span>
+            </button>
+          )}
+          {section !== 'jantri' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('register')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                activeTab === 'register'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Bill Register</span>
+              <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+                {savedBills.length}
+              </span>
+            </button>
+          )}
+          {section !== 'bill' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('lease')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                activeTab === 'lease'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+              }`}
+            >
+              <Scale className="h-3.5 w-3.5" />
+              <span>Lease (ભાડાપટ્ટો)</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1127,7 +1205,7 @@ export function JantriBillWorkspace() {
 
               <div>
                 <label className={labelCls}>
-                  {isZoneMode ? 'શહેર / ઝોન શોધો · Search Town / Zone' : 'ગામ શોધો · Search Village Name'}
+                  {isZoneMode ? 'Search Town / Zone (શહેર / ઝોન શોધો)' : 'Search Village Name (ગામ શોધો)'}
                 </label>
                 <input
                   className={inputCls}
@@ -1151,7 +1229,7 @@ export function JantriBillWorkspace() {
                   >
                     {talukas.map((t) => (
                       <option key={t} value={t}>
-                        {TGU[t] ? `${TGU[t]} · ${t}` : t}
+                        {TGU[t] ? `${t} (${TGU[t]})` : t}
                       </option>
                     ))}
                   </select>
@@ -1160,7 +1238,7 @@ export function JantriBillWorkspace() {
 
               <div>
                 <label className={labelCls}>
-                  {isZoneMode ? 'શહેર / ઝોન · Town / Zone' : 'ગામ · Village'}
+                  {isZoneMode ? 'Town / Zone (શહેર / ઝોન)' : 'Village (ગામ)'}
                 </label>
                 <select
                   className={inputCls}
@@ -1200,7 +1278,7 @@ export function JantriBillWorkspace() {
                     }}
                   >
                     <option value="">All categories</option>
-                    <option value="0">સામાન્ય (General)</option>
+                    <option value="0">General (સામાન્ય)</option>
                     <option value="1">District road</option>
                     <option value="2">National / state highway</option>
                   </select>
@@ -1698,7 +1776,7 @@ export function JantriBillWorkspace() {
                       </div>
 
                       <div>
-                        <label className={labelCls}>Professional / Advocate fee ₹</label>
+                        <label className={labelCls}>Service / Documentation fee ₹</label>
                         <input
                           type="number"
                           min="0"
@@ -2126,7 +2204,7 @@ export function JantriBillWorkspace() {
                 onClick={handleShareWhatsApp}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-green-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Share2 className="h-3.5 w-3.5" />
+                <WhatsAppIcon className="h-3.5 w-3.5" />
                 <span>WhatsApp</span>
               </button>
             </div>
@@ -2151,7 +2229,7 @@ export function JantriBillWorkspace() {
                 {/* Letterhead */}
                 <div className="mb-4 border-b-4 border-double border-emerald-900 pb-4 text-center">
                   <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-emerald-700">
-                    RV GROUP LTD &bull; GUJARAT REAL ESTATE &amp; LEGAL BILLING
+                    TRUEBHUMI.IN &bull; GUJARAT REAL ESTATE &amp; LEGAL BILLING
                   </div>
                   <h3 className="font-serif text-xl font-extrabold leading-tight text-slate-900 sm:text-2xl">
                     {firmName.trim() || calcResult.L.firm}
@@ -2362,7 +2440,7 @@ export function JantriBillWorkspace() {
               <div>
                 <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
                   <span className="inline-block h-5 w-1.5 rounded-full bg-amber-500" />
-                  Advocate Bill Register (બિલ રજિસ્ટર અને એક્સેલ)
+                  Bill Register (બિલ રજિસ્ટર અને એક્સેલ)
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Saved bills stored locally in your browser. Load any bill back into the calculator or export to Excel.

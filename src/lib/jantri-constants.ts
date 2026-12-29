@@ -1,4 +1,4 @@
-// Gujarat Jantri 2011/2023 (24 Districts) + Construction + Advocate Bill constants
+// Gujarat Jantri 2011/2023 (24 Districts) + Construction + Deed Bill constants
 
 export type DistrictId =
   | 'bk'
@@ -32,30 +32,30 @@ export type BillLang = 'gu' | 'en';
 export type BillType = 'temp' | 'final';
 
 export const DISTRICTS: { id: DistrictId; name: string; label: string }[] = [
+  { id: 'ah', name: 'Ahmedabad (અમદાવાદ)', label: 'Ahmedabad (અમદાવાદ)' },
+  { id: 'am', name: 'Amreli (અમરેલી)', label: 'Amreli (અમરેલી)' },
+  { id: 'an', name: 'Anand (આણંદ)', label: 'Anand (આણંદ)' },
   { id: 'bk', name: 'Banaskantha (બનાસકાંઠા)', label: 'Banaskantha (બનાસકાંઠા)' },
   { id: 'br', name: 'Bharuch (ભરૂચ)', label: 'Bharuch (ભરૂચ)' },
   { id: 'bv', name: 'Bhavnagar (ભાવનગર)', label: 'Bhavnagar (ભાવનગર)' },
-  { id: 'mh', name: 'Mahesana (મહેસાણા)', label: 'Mahesana (મહેસાણા)' },
-  { id: 'gn', name: 'Gandhinagar (ગાંધીનગર)', label: 'Gandhinagar (ગાંધીનગર)' },
-  { id: 'am', name: 'Amreli (અમરેલી)', label: 'Amreli (અમરેલી)' },
-  { id: 'ah', name: 'Ahmedabad (અમદાવાદ)', label: 'Ahmedabad (અમદાવાદ)' },
-  { id: 'an', name: 'Anand (આણંદ)', label: 'Anand (આણંદ)' },
-  { id: 'rk', name: 'Rajkot (રાજકોટ)', label: 'Rajkot (રાજકોટ)' },
-  { id: 'jm', name: 'Jamnagar (જામનગર)', label: 'Jamnagar (જામનગર)' },
   { id: 'dh', name: 'Dahod (દાહોદ)', label: 'Dahod (દાહોદ)' },
   { id: 'dg', name: 'Dangs (ડાંગ)', label: 'Dangs (ડાંગ)' },
+  { id: 'gn', name: 'Gandhinagar (ગાંધીનગર)', label: 'Gandhinagar (ગાંધીનગર)' },
+  { id: 'jm', name: 'Jamnagar (જામનગર)', label: 'Jamnagar (જામનગર)' },
+  { id: 'jn', name: 'Junagadh (જૂનાગઢ)', label: 'Junagadh (જૂનાગઢ)' },
+  { id: 'mh', name: 'Mahesana (મહેસાણા)', label: 'Mahesana (મહેસાણા)' },
+  { id: 'nr', name: 'Narmada (નર્મદા)', label: 'Narmada (નર્મદા)' },
+  { id: 'nv', name: 'Navsari (નવસારી)', label: 'Navsari (નવસારી)' },
+  { id: 'pm', name: 'Panchmahal (પંચમહાલ)', label: 'Panchmahal (પંચમહાલ)' },
+  { id: 'pt', name: 'Patan (પાટણ)', label: 'Patan (પાટણ)' },
+  { id: 'pb', name: 'Porbandar (પોરબંદર)', label: 'Porbandar (પોરબંદર)' },
+  { id: 'rk', name: 'Rajkot (રાજકોટ)', label: 'Rajkot (રાજકોટ)' },
   { id: 'sk', name: 'Sabarkantha (સાબરકાંઠા)', label: 'Sabarkantha (સાબરકાંઠા)' },
   { id: 'sr', name: 'Surat (સુરત)', label: 'Surat (સુરત)' },
   { id: 'sn', name: 'Surendranagar (સુરેન્દ્રનગર)', label: 'Surendranagar (સુરેન્દ્રનગર)' },
   { id: 'tp', name: 'Tapi (તાપી)', label: 'Tapi (તાપી)' },
   { id: 'vd', name: 'Vadodara (વડોદરા)', label: 'Vadodara (વડોદરા)' },
   { id: 'vl', name: 'Valsad (વલસાડ)', label: 'Valsad (વલસાડ)' },
-  { id: 'jn', name: 'Junagadh (જૂનાગઢ)', label: 'Junagadh (જૂનાગઢ)' },
-  { id: 'nr', name: 'Narmada (નર્મદા)', label: 'Narmada (નર્મદા)' },
-  { id: 'pt', name: 'Patan (પાટણ)', label: 'Patan (પાટણ)' },
-  { id: 'nv', name: 'Navsari (નવસારી)', label: 'Navsari (નવસારી)' },
-  { id: 'pm', name: 'Panchmahal (પંચમહાલ)', label: 'Panchmahal (પંચમહાલ)' },
-  { id: 'pb', name: 'Porbandar (પોરબંદર)', label: 'Porbandar (પોરબંદર)' },
 ];
 
 export const AMC_NAMES: Partial<Record<DistrictId, string>> = {

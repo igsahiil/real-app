@@ -10,6 +10,7 @@ import {
   MessageSquare,
   UserCircle,
   Calculator,
+  FileText,
   PlusCircle,
   LogOut,
   ShieldCheck,
@@ -58,10 +59,17 @@ export function AgentSidebar() {
     ...(canAccessJantri
       ? [
           {
-            label: 'Jantri & Advocate Bill',
-            href: '/agent/jantri-bill',
+            label: 'Jantri Finder',
+            href: '/agent/jantri',
             icon: Calculator,
-            active: pathname.startsWith('/agent/jantri-bill'),
+            active: pathname.startsWith('/agent/jantri'),
+            badge: null as number | null,
+          },
+          {
+            label: 'Bill Generator',
+            href: '/agent/bill',
+            icon: FileText,
+            active: pathname.startsWith('/agent/bill'),
             badge: null as number | null,
           },
         ]
