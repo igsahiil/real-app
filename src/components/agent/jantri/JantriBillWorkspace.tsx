@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { WhatsAppIcon } from '@/components/property/WhatsAppShareButton';
 import {
   AlertTriangle,
@@ -122,7 +121,6 @@ interface SavedBillRecord {
 }
 
 const BILLS_STORAGE_KEY = 'tb_jantri_bills_v1';
-const JANTRI_HANDOFF_KEY = 'tb_jantri_handoff_v1';
 
 const REGISTER_HEAD: XlsxRow = [
   'DATE',
@@ -143,13 +141,10 @@ function getTodayDateString(): string {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-export function JantriBillWorkspace({ section }: { section?: 'jantri' | 'bill' }) {
-  const router = useRouter();
+export function JantriBillWorkspace() {
   const { user, agentProfile } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'register' | 'lease'>(
-    section === 'bill' ? 'calc' : 'search'
-  );
+  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'register' | 'lease'>('search');
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -476,26 +471,6 @@ export function JantriBillWorkspace({ section }: { section?: 'jantri' | 'bill' }
       const distName = DISTRICTS.find((d) => d.id === district)?.name || '';
       const resolvedTaluka = isZoneMode ? '' : selectedTaluka;
       const resolvedSurvey = surveyOverride || surveyQuery.trim();
-      if (section === 'jantri') {
-        try {
-          sessionStorage.setItem(
-            JANTRI_HANDOFF_KEY,
-            JSON.stringify({
-              rate,
-              multVal,
-              district: distName,
-              taluka: resolvedTaluka,
-              village: currentVillageName,
-              survey: resolvedSurvey,
-              label,
-            })
-          );
-        } catch {
-          // ignore storage errors
-        }
-        router.push('/agent/bill?fromJantri=1');
-        return;
-      }
       setRateInput(String(rate));
       setMultiplier(String(multVal));
       setPropDistrict(distName);
@@ -504,43 +479,14 @@ export function JantriBillWorkspace({ section }: { section?: 'jantri' | 'bill' }
       if (resolvedSurvey) {
         setPropSurvey(resolvedSurvey);
       }
-      setActiveTab('calc');
-      showToast(`Transferred ₹${inr(rate)}/sq.m (${label}) to Calculator`);
-    },
-    [district, isZoneMode, selectedTaluka, currentVillageName, surveyQuery, section, router, showToast]
-  );
-
-  useEffect(() => {
-    if (section !== 'bill' || typeof window === 'undefined') return;
-    try {
-      const raw = sessionStorage.getItem(JANTRI_HANDOFF_KEY);
-      if (!raw) return;
-      const payload = JSON.parse(raw) as {
-        rate?: number;
-        multVal?: number;
-        district?: string;
-        taluka?: string;
-        village?: string;
-        survey?: string;
-        label?: string;
-      };
-      if (payload.rate) setRateInput(String(payload.rate));
-      if (payload.multVal) setMultiplier(String(payload.multVal));
-      if (payload.district) setPropDistrict(payload.district);
-      if (payload.taluka !== undefined) setPropTaluka(payload.taluka);
-      if (payload.village) setPropVillage(payload.village);
-      if (payload.survey) setPropSurvey(payload.survey);
-      sessionStorage.removeItem(JANTRI_HANDOFF_KEY);
-      setActiveTab('calc');
-      if (payload.rate) {
-        showToast(
-          `Loaded ₹${inr(payload.rate)}/sq.m${payload.label ? ` (${payload.label})` : ''} into Bill Generator`
-        );
+      showToast(`Selected ₹${inr(rate)}/sq.m (${label}) — review Valuation below & Proceed to Bill`);
+      if (typeof document !== 'undefined') {
+        const el = document.getElementById('jantri-valuation-handoff');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-    } catch {
-      // ignore invalid handoff payload
-    }
-  }, [section, showToast]);
+    },
+    [district, isZoneMode, selectedTaluka, currentVillageName, surveyQuery, showToast]
+  );
 
   const handleSelectProperty = (propId: string) => {
     setSelectedPropertyId(propId);
@@ -1039,15 +985,22 @@ export function JantriBillWorkspace({ section }: { section?: 'jantri' | 'bill' }
         @media print {
           @page { size: A4 portrait; margin: 10mm; }
           body { background: #fff !important; }
+          body * { visibility: hidden !important; }
           header, footer, aside, nav, .no-print { display: none !important; }
           main, .jantri-print-container { padding: 0 !important; margin: 0 !important; max-width: none !important; border: 0 !important; box-shadow: none !important; }
+          #jantri-formal-bill, #jantri-formal-bill * { visibility: visible !important; }
           #jantri-formal-bill {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
             border: 1px solid #cbd5e1 !important;
             max-width: none !important;
             padding: 14px !important;
             margin: 0 !important;
             box-shadow: none !important;
             font-size: 12px !important;
+            background: #fff !important;
           }
           #jantri-formal-bill tr, #jantri-formal-bill .sign-block { break-inside: avoid; }
         }
@@ -1058,85 +1011,69 @@ export function JantriBillWorkspace({ section }: { section?: 'jantri' | 'bill' }
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-extrabold tracking-tight text-white">
-              {section === 'jantri'
-                ? 'Gujarat Jantri Value Finder'
-                : section === 'bill'
-                  ? 'Gujarat Deed Bill Generator'
-                  : 'Gujarat Jantri & Billing Suite'}
+              Gujarat Jantri &amp; Deed Billing Suite
             </h1>
             <span className="rounded-full border border-emerald-700/60 bg-emerald-900/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
               24 Districts · ASR 2011 / 2023
             </span>
           </div>
           <p className="mt-0.5 text-xs text-slate-300">
-            {section === 'jantri'
-              ? 'Jantri Rate Lookup, Survey Search & Lease Calculator (જંત્રી ભાવ શોધક અને ભાડાપટ્ટો)'
-              : section === 'bill'
-                ? 'Land & Construction Valuation, Stamp Duty & Deed Bill Generator (દસ્તાવેજ બિલ અને રજિસ્ટર)'
-                : 'Jantri Rate Lookup, Valuation Calculator, Lease & Deed Bill (જંત્રી ભાવ શોધક અને દસ્તાવેજ બિલ)'}
+            Step 1: Jantri &amp; Valuation → Step 2: Bill Generator &amp; Register (જંત્રી ભાવ, મૂલ્યાંકન અને દસ્તાવેજ બિલ)
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-800/80 p-1">
-          {section !== 'bill' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('search')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                activeTab === 'search'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-              }`}
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span>Jantri Finder</span>
-            </button>
-          )}
-          {section !== 'jantri' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('calc')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                activeTab === 'calc'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-              }`}
-            >
-              <Calculator className="h-3.5 w-3.5" />
-              <span>Bill Generator</span>
-            </button>
-          )}
-          {section !== 'jantri' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('register')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                activeTab === 'register'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>Bill Register</span>
-              <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
-                {savedBills.length}
-              </span>
-            </button>
-          )}
-          {section !== 'bill' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('lease')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                activeTab === 'lease'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-              }`}
-            >
-              <Scale className="h-3.5 w-3.5" />
-              <span>Lease (ભાડાપટ્ટો)</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setActiveTab('search')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              activeTab === 'search'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+            }`}
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span>1. Jantri &amp; Valuation</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('calc')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              activeTab === 'calc'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+            }`}
+          >
+            <Calculator className="h-3.5 w-3.5" />
+            <span>2. Bill Generator</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('register')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              activeTab === 'register'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>3. Bill Register</span>
+            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+              {savedBills.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('lease')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              activeTab === 'lease'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+            }`}
+          >
+            <Scale className="h-3.5 w-3.5" />
+            <span>4. Lease (ભાડાપટ્ટો)</span>
+          </button>
         </div>
       </div>
 
@@ -1535,6 +1472,182 @@ export function JantriBillWorkspace({ section }: { section?: 'jantri' | 'bill' }
               )}
             </>
           )}
+
+          {/* Jantri & Construction Valuation Summary + Proceed to Bill */}
+          <div
+            id="jantri-valuation-handoff"
+            className="rounded-2xl border-2 border-emerald-600/30 bg-white p-5 shadow-sm dark:border-emerald-700/50 dark:bg-slate-900"
+          >
+            <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Jantri &amp; Construction Valuation (જંત્રી અને બાંધકામ મૂલ્યાંકન)
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Review land + construction valuation here, then proceed directly to generate the Bill.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('calc')}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600"
+              >
+                <span>Proceed to Bill →</span>
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className={labelCls}>Area (ક્ષેત્રફળ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className={inputCls}
+                  value={area}
+                  onChange={(e) => setArea(e.target.value)}
+                  placeholder="Enter area"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Unit (માપનો એકમ)</label>
+                <select
+                  className={inputCls}
+                  value={areaUnit}
+                  onChange={(e) => setAreaUnit(e.target.value as AreaUnitFactor)}
+                >
+                  {AREA_UNITS.map((u) => (
+                    <option key={u.value} value={u.value}>
+                      {u.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>2011 Jantri Rate (₹/sq.m)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className={inputCls}
+                  value={rateInput}
+                  onChange={(e) => setRateInput(e.target.value)}
+                  placeholder="Click a rate above or enter"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>2023 Multiplier (ગુણાંક)</label>
+                <select
+                  className={inputCls}
+                  value={multiplier}
+                  onChange={(e) => setMultiplier(e.target.value)}
+                >
+                  <option value="2">×2 (Land / Agri / NA / Shop)</option>
+                  <option value="1.8">×1.8 (Flat / Residential)</option>
+                  <option value="1.5">×1.5 (Office)</option>
+                  <option value="1">×1 (2011 Base Rate)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={constOn}
+                  onChange={(e) => setConstOn(e.target.checked)}
+                />
+                <span>Include Construction Valuation (બાંધકામ મૂલ્ય ૨૦૨૩ ઉમેરો)</span>
+              </label>
+
+              {constOn && (
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <label className={labelCls}>Structure (બાંધકામ પ્રકાર)</label>
+                    <select
+                      className={inputCls}
+                      value={constType}
+                      onChange={(e) => setConstType(e.target.value as ConstType)}
+                    >
+                      {CONST_TYPES.map((ct) => (
+                        <option key={ct.id} value={ct.id}>
+                          {ct.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Location (વિસ્તાર)</label>
+                    <select
+                      className={inputCls}
+                      value={constZone}
+                      onChange={(e) => setConstZone(e.target.value as ConstZone)}
+                    >
+                      <option value="urban">Urban (શહેરી વિસ્તાર)</option>
+                      <option value="rural">Rural (ગ્રામ્ય વિસ્તાર)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Built-up Area</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      className={inputCls}
+                      value={constArea}
+                      onChange={(e) => setConstArea(e.target.value)}
+                      placeholder="Built-up area"
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Built-up Unit</label>
+                    <select
+                      className={inputCls}
+                      value={constUnit}
+                      onChange={(e) => setConstUnit(e.target.value)}
+                    >
+                      <option value="1">Sq.m (ચો.મી.)</option>
+                      <option value="0.092903">Sq.ft (ચો.ફૂટ)</option>
+                      <option value="0.836127">Sq.yd / Vaar (વાર)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
+                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Land Value</div>
+                <div className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                  ₹{inr(calcResult.landValue)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
+                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Construction</div>
+                <div className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                  ₹{inr(calcResult.constValue)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/50">
+                <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Total Jantri Value</div>
+                <div className="mt-0.5 text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
+                  ₹{inr(calcResult.jantriValue)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
+                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Est. Stamp Duty</div>
+                <div className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                  ₹{inr(calcResult.duty)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
+                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Est. Reg. Fee</div>
+                <div className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                  ₹{inr(calcResult.reg)}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

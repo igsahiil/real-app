@@ -63,5 +63,5 @@ export default function AgentJantriPage() {
     );
   }
 
-  return <JantriBillWorkspace section="jantri" />;
+  return <JantriBillWorkspace />;
 }

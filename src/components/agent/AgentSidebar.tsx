@@ -10,7 +10,6 @@ import {
   MessageSquare,
   UserCircle,
   Calculator,
-  FileText,
   PlusCircle,
   LogOut,
   ShieldCheck,
@@ -59,17 +58,10 @@ export function AgentSidebar() {
     ...(canAccessJantri
       ? [
           {
-            label: 'Jantri Finder',
+            label: 'Jantri & Bill',
             href: '/agent/jantri',
             icon: Calculator,
-            active: pathname.startsWith('/agent/jantri'),
-            badge: null as number | null,
-          },
-          {
-            label: 'Bill Generator',
-            href: '/agent/bill',
-            icon: FileText,
-            active: pathname.startsWith('/agent/bill'),
+            active: pathname.startsWith('/agent/jantri') || pathname.startsWith('/agent/bill'),
             badge: null as number | null,
           },
         ]
@@ -88,7 +80,7 @@ export function AgentSidebar() {
   return (
     <>
       {/* Mobile Horizontal Nav */}
-      <div className="mb-4 flex items-center gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:hidden dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-4 flex items-center gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:hidden print:hidden dark:border-slate-800 dark:bg-slate-900">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
