@@ -144,7 +144,7 @@ function getTodayDateString(): string {
 export function JantriBillWorkspace() {
   const { user, agentProfile } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'register' | 'lease'>('search');
+  const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'bill' | 'register' | 'lease'>('search');
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -479,10 +479,10 @@ export function JantriBillWorkspace() {
       if (resolvedSurvey) {
         setPropSurvey(resolvedSurvey);
       }
-      showToast(`Selected ₹${inr(rate)}/sq.m (${label}) — review Valuation below & Proceed to Bill`);
-      if (typeof document !== 'undefined') {
-        const el = document.getElementById('jantri-valuation-handoff');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      setActiveTab('calc');
+      showToast(`Transferred ₹${inr(rate)}/sq.m (${label}) to Calculator`);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
     [district, isZoneMode, selectedTaluka, currentVillageName, surveyQuery, showToast]
@@ -597,8 +597,11 @@ export function JantriBillWorkspace() {
     }
     setLeaseBill({ duty: leaseCalc.duty, reg: leaseCalc.reg, label: leaseCalc.label });
     setVigat('LEASE');
-    setActiveTab('calc');
+    setActiveTab('bill');
     showToast('Lease duty & registration fee added to bill');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   // Calculations for Live Summary, Formal Bill & Excel
@@ -1033,7 +1036,7 @@ export function JantriBillWorkspace() {
             }`}
           >
             <Search className="h-3.5 w-3.5" />
-            <span>1. Jantri &amp; Valuation</span>
+            <span>1. Jantri Finder / જંત્રી ભાવ</span>
           </button>
           <button
             type="button"
@@ -1045,7 +1048,19 @@ export function JantriBillWorkspace() {
             }`}
           >
             <Calculator className="h-3.5 w-3.5" />
-            <span>2. Bill Generator</span>
+            <span>2. Calculator &amp; Bill / કેલ્ક્યુલેટર</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('bill')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              activeTab === 'bill'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>બિલ / Bill</span>
           </button>
           <button
             type="button"
@@ -1056,8 +1071,8 @@ export function JantriBillWorkspace() {
                 : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
             }`}
           >
-            <FileText className="h-3.5 w-3.5" />
-            <span>3. Bill Register</span>
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>3. Bill Register / રજિસ્ટર</span>
             <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
               {savedBills.length}
             </span>
@@ -1072,7 +1087,7 @@ export function JantriBillWorkspace() {
             }`}
           >
             <Scale className="h-3.5 w-3.5" />
-            <span>4. Lease (ભાડાપટ્ટો)</span>
+            <span>4. Lease / ભાડાપટ્ટો</span>
           </button>
         </div>
       </div>
@@ -1472,182 +1487,6 @@ export function JantriBillWorkspace() {
               )}
             </>
           )}
-
-          {/* Jantri & Construction Valuation Summary + Proceed to Bill */}
-          <div
-            id="jantri-valuation-handoff"
-            className="rounded-2xl border-2 border-emerald-600/30 bg-white p-5 shadow-sm dark:border-emerald-700/50 dark:bg-slate-900"
-          >
-            <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Jantri &amp; Construction Valuation (જંત્રી અને બાંધકામ મૂલ્યાંકન)
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Review land + construction valuation here, then proceed directly to generate the Bill.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('calc')}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600"
-              >
-                <span>Proceed to Bill →</span>
-              </button>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label className={labelCls}>Area (ક્ષેત્રફળ)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className={inputCls}
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                  placeholder="Enter area"
-                />
-              </div>
-              <div>
-                <label className={labelCls}>Unit (માપનો એકમ)</label>
-                <select
-                  className={inputCls}
-                  value={areaUnit}
-                  onChange={(e) => setAreaUnit(e.target.value as AreaUnitFactor)}
-                >
-                  {AREA_UNITS.map((u) => (
-                    <option key={u.value} value={u.value}>
-                      {u.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>2011 Jantri Rate (₹/sq.m)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className={inputCls}
-                  value={rateInput}
-                  onChange={(e) => setRateInput(e.target.value)}
-                  placeholder="Click a rate above or enter"
-                />
-              </div>
-              <div>
-                <label className={labelCls}>2023 Multiplier (ગુણાંક)</label>
-                <select
-                  className={inputCls}
-                  value={multiplier}
-                  onChange={(e) => setMultiplier(e.target.value)}
-                >
-                  <option value="2">×2 (Land / Agri / NA / Shop)</option>
-                  <option value="1.8">×1.8 (Flat / Residential)</option>
-                  <option value="1.5">×1.5 (Office)</option>
-                  <option value="1">×1 (2011 Base Rate)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={constOn}
-                  onChange={(e) => setConstOn(e.target.checked)}
-                />
-                <span>Include Construction Valuation (બાંધકામ મૂલ્ય ૨૦૨૩ ઉમેરો)</span>
-              </label>
-
-              {constOn && (
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <label className={labelCls}>Structure (બાંધકામ પ્રકાર)</label>
-                    <select
-                      className={inputCls}
-                      value={constType}
-                      onChange={(e) => setConstType(e.target.value as ConstType)}
-                    >
-                      {CONST_TYPES.map((ct) => (
-                        <option key={ct.id} value={ct.id}>
-                          {ct.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Location (વિસ્તાર)</label>
-                    <select
-                      className={inputCls}
-                      value={constZone}
-                      onChange={(e) => setConstZone(e.target.value as ConstZone)}
-                    >
-                      <option value="urban">Urban (શહેરી વિસ્તાર)</option>
-                      <option value="rural">Rural (ગ્રામ્ય વિસ્તાર)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Built-up Area</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className={inputCls}
-                      value={constArea}
-                      onChange={(e) => setConstArea(e.target.value)}
-                      placeholder="Built-up area"
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Built-up Unit</label>
-                    <select
-                      className={inputCls}
-                      value={constUnit}
-                      onChange={(e) => setConstUnit(e.target.value)}
-                    >
-                      <option value="1">Sq.m (ચો.મી.)</option>
-                      <option value="0.092903">Sq.ft (ચો.ફૂટ)</option>
-                      <option value="0.836127">Sq.yd / Vaar (વાર)</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Land Value</div>
-                <div className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
-                  ₹{inr(calcResult.landValue)}
-                </div>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Construction</div>
-                <div className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
-                  ₹{inr(calcResult.constValue)}
-                </div>
-              </div>
-              <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/50">
-                <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Total Jantri Value</div>
-                <div className="mt-0.5 text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
-                  ₹{inr(calcResult.jantriValue)}
-                </div>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Est. Stamp Duty</div>
-                <div className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
-                  ₹{inr(calcResult.duty)}
-                </div>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Est. Reg. Fee</div>
-                <div className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
-                  ₹{inr(calcResult.reg)}
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       )}
 
@@ -2033,6 +1872,76 @@ export function JantriBillWorkspace() {
               )}
             </div>
 
+            {/* Section B: Property & Party Details — shown in Bill tab */}
+          </div>
+
+          {/* RIGHT PANE: Sticky Live Valuation Summary + View Bill Button */}
+          <div className="no-print space-y-4 lg:sticky lg:top-24">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 text-white shadow-md sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                  Live Valuation &amp; Bill Summary
+                </span>
+                <span className="rounded-full bg-emerald-900/90 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
+                  {calcResult.areaSqm.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Sq.m
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+                <div className="rounded-xl bg-slate-800/80 p-2.5">
+                  <div className="text-[11px] text-slate-400">Jantri Value</div>
+                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.jantriValue)}</div>
+                </div>
+                <div className="rounded-xl bg-slate-800/80 p-2.5">
+                  <div className="text-[11px] text-slate-400">Taxable Value</div>
+                  <div className="mt-0.5 text-sm font-bold text-emerald-300">₹{inr(calcResult.baseAmount)}</div>
+                </div>
+                <div className="rounded-xl bg-slate-800/80 p-2.5">
+                  <div className="text-[11px] text-slate-400">Stamp Duty</div>
+                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.duty)}</div>
+                </div>
+                <div className="rounded-xl bg-slate-800/80 p-2.5">
+                  <div className="text-[11px] text-slate-400">Reg. Fee</div>
+                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.reg)}</div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-700/80 pt-3">
+                <div className="text-xs">
+                  <span className="text-slate-400">Total Bill:</span>
+                  <span className="ml-1 font-bold text-white">₹{inr(calcResult.total)}</span>
+                  <span className="ml-3 text-slate-400">Advance:</span>
+                  <span className="ml-1 font-semibold text-emerald-300">₹{inr(calcResult.adv)}</span>
+                </div>
+                <div className="text-right">
+                  <span className="block text-[11px] text-amber-300">
+                    {calcResult.adv > calcResult.total ? 'Refundable' : 'Net Balance Payable'}
+                  </span>
+                  <span className="text-lg font-extrabold text-amber-400">
+                    {calcResult.hasBill ? `₹${inr(calcResult.balance)}` : '₹0'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('bill');
+                if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="w-full rounded-xl bg-emerald-800 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+            >
+              બિલ જુઓ / View Bill →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: BILL (બિલ / BILL — Firm A, Property B, Options F, Actions & Formal Bill Preview) */}
+      {activeTab === 'bill' && (
+        <div className="mx-auto max-w-4xl space-y-5">
+          <div className="no-print space-y-4">
             {/* Section B: Property & Party Details */}
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <button
@@ -2241,55 +2150,8 @@ export function JantriBillWorkspace() {
             </div>
           </div>
 
-          {/* RIGHT PANE: Sticky Live Valuation Summary + Formal Bill Preview */}
-          <div className="space-y-4 lg:sticky lg:top-24">
-            {/* Live Valuation & Bill Summary Card */}
-            <div className="no-print rounded-2xl border border-slate-800 bg-slate-900 p-4 text-white shadow-md sm:p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-                  Live Valuation &amp; Bill Summary
-                </span>
-                <span className="rounded-full bg-emerald-900/90 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
-                  {calcResult.areaSqm.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Sq.m
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-                <div className="rounded-xl bg-slate-800/80 p-2.5">
-                  <div className="text-[11px] text-slate-400">Jantri Value</div>
-                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.jantriValue)}</div>
-                </div>
-                <div className="rounded-xl bg-slate-800/80 p-2.5">
-                  <div className="text-[11px] text-slate-400">Taxable Value</div>
-                  <div className="mt-0.5 text-sm font-bold text-emerald-300">₹{inr(calcResult.baseAmount)}</div>
-                </div>
-                <div className="rounded-xl bg-slate-800/80 p-2.5">
-                  <div className="text-[11px] text-slate-400">Stamp Duty</div>
-                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.duty)}</div>
-                </div>
-                <div className="rounded-xl bg-slate-800/80 p-2.5">
-                  <div className="text-[11px] text-slate-400">Reg. Fee</div>
-                  <div className="mt-0.5 text-sm font-bold text-white">₹{inr(calcResult.reg)}</div>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-700/80 pt-3">
-                <div className="text-xs">
-                  <span className="text-slate-400">Total Bill:</span>
-                  <span className="ml-1 font-bold text-white">₹{inr(calcResult.total)}</span>
-                  <span className="ml-3 text-slate-400">Advance:</span>
-                  <span className="ml-1 font-semibold text-emerald-300">₹{inr(calcResult.adv)}</span>
-                </div>
-                <div className="text-right">
-                  <span className="block text-[11px] text-amber-300">
-                    {calcResult.adv > calcResult.total ? 'Refundable' : 'Net Balance Payable'}
-                  </span>
-                  <span className="text-lg font-extrabold text-amber-400">
-                    {calcResult.hasBill ? `₹${inr(calcResult.balance)}` : '₹0'}
-                  </span>
-                </div>
-              </div>
-            </div>
+          {/* Action Toolbar + Formal Bill Preview */}
+          <div className="space-y-4">
 
             {/* Action Toolbar */}
             <div className="no-print flex flex-wrap items-center gap-2">
