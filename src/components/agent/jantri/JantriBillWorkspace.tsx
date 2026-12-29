@@ -145,6 +145,7 @@ export function JantriBillWorkspace() {
   const { user, agentProfile } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'search' | 'calc' | 'bill' | 'register' | 'lease'>('search');
+  const [billSource, setBillSource] = useState<'jantri' | 'lease'>('jantri');
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -465,12 +466,36 @@ export function JantriBillWorkspace() {
     [getPdfUrl, district, mode, showToast]
   );
 
+  const handleSelectBillSource = useCallback(
+    (source: 'jantri' | 'lease') => {
+      setBillSource(source);
+      if (source === 'jantri') {
+        setLeaseBill(null);
+        if (vigat === 'LEASE') setVigat('VECHAN');
+        setActiveTab('search');
+        showToast('Switched to Jantri Valuation mode (Lease cleared)');
+      } else {
+        setArea('');
+        setRateInput('');
+        setExtraRates([]);
+        setConstOn(false);
+        setDealPrice('');
+        setActiveTab('lease');
+        showToast('Switched to Lease (ભાડાપટ્ટો) mode (Jantri valuation cleared)');
+      }
+    },
+    [vigat, showToast]
+  );
+
   const applyRateToCalculator = useCallback(
     (rate: number, label: string, multVal = 2, surveyOverride?: string) => {
       if (!rate) return;
       const distName = DISTRICTS.find((d) => d.id === district)?.name || '';
       const resolvedTaluka = isZoneMode ? '' : selectedTaluka;
       const resolvedSurvey = surveyOverride || surveyQuery.trim();
+      setBillSource('jantri');
+      setLeaseBill(null);
+      if (vigat === 'LEASE') setVigat('VECHAN');
       setRateInput(String(rate));
       setMultiplier(String(multVal));
       setPropDistrict(distName);
@@ -485,7 +510,7 @@ export function JantriBillWorkspace() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [district, isZoneMode, selectedTaluka, currentVillageName, surveyQuery, showToast]
+    [district, isZoneMode, selectedTaluka, currentVillageName, surveyQuery, vigat, showToast]
   );
 
   const handleSelectProperty = (propId: string) => {
@@ -595,6 +620,12 @@ export function JantriBillWorkspace() {
       showToast('પહેલા ભાડાપટ્ટાની વિગત ભરો · Enter lease details first');
       return;
     }
+    setBillSource('lease');
+    setArea('');
+    setRateInput('');
+    setExtraRates([]);
+    setConstOn(false);
+    setDealPrice('');
     setLeaseBill({ duty: leaseCalc.duty, reg: leaseCalc.reg, label: leaseCalc.label });
     setVigat('LEASE');
     setActiveTab('bill');
@@ -909,13 +940,6 @@ export function JantriBillWorkspace() {
     showToast(`Deleted Bill ${no}`);
   };
 
-  const handleClearRegister = () => {
-    if (savedBills.length === 0) return;
-    if (!confirm(`Remove all ${savedBills.length} saved bill(s) from the register?`)) return;
-    persistBills([]);
-    showToast('Bill Register cleared');
-  };
-
   const handleShareWhatsApp = () => {
     const msg = [
       `*${firmName.trim() || calcResult.L.firm}*`,
@@ -978,8 +1002,8 @@ export function JantriBillWorkspace() {
   }, [savedBills, registerSearch]);
 
   const inputCls =
-    'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-800';
-  const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300';
+    'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm sm:text-[15px] text-slate-900 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-800';
+  const labelCls = 'mb-1.5 block text-xs sm:text-[13px] font-semibold text-slate-700 dark:text-slate-200';
 
   return (
     <div className="space-y-5">
@@ -1009,85 +1033,118 @@ export function JantriBillWorkspace() {
         }
       `}</style>
 
-      {/* Top Suite Header & 4-Tab Navigation */}
-      <div className="no-print flex flex-col gap-4 rounded-2xl border border-emerald-900/20 bg-slate-900 p-4 text-white shadow-md xl:flex-row xl:items-center xl:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-extrabold tracking-tight text-white">
-              Gujarat Jantri &amp; Deed Billing Suite
-            </h1>
-            <span className="rounded-full border border-emerald-700/60 bg-emerald-900/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
-              24 Districts · ASR 2011 / 2023
-            </span>
+      {/* Top Suite Header, Exclusive Source Switch & Navigation */}
+      <div className="no-print flex flex-col gap-4 rounded-2xl border border-emerald-900/30 bg-slate-900 p-4 text-white shadow-md sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                Gujarat Jantri &amp; Deed Billing Suite
+              </h1>
+              <span className="rounded-full border border-emerald-700/60 bg-emerald-900/80 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200">
+                24 Districts · ASR 2011 / 2023
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-300 sm:text-[13px]">
+              Choose one source (Jantri OR Lease) to calculate valuation and generate the Deed Bill
+            </p>
           </div>
-          <p className="mt-0.5 text-xs text-slate-300">
-            Step 1: Jantri &amp; Valuation → Step 2: Bill Generator &amp; Register (જંત્રી ભાવ, મૂલ્યાંકન અને દસ્તાવેજ બિલ)
-          </p>
+
+          {/* Exclusive Bill Source Selector: Jantri OR Lease */}
+          <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-700 bg-slate-950/60 p-1">
+            <button
+              type="button"
+              onClick={() => handleSelectBillSource('jantri')}
+              className={`rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-[13px] ${
+                billSource === 'jantri'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Jantri Valuation
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectBillSource('lease')}
+              className={`rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-[13px] ${
+                billSource === 'lease'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Lease (ભાડાપટ્ટો)
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-800/80 p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('search')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              activeTab === 'search'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-            }`}
-          >
-            <Search className="h-3.5 w-3.5" />
-            <span>1. Jantri Finder / જંત્રી ભાવ</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('calc')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              activeTab === 'calc'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-            }`}
-          >
-            <Calculator className="h-3.5 w-3.5" />
-            <span>2. Calculator &amp; Bill / કેલ્ક્યુલેટર</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-800/80 p-1.5">
+          {billSource === 'jantri' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('search')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-[13px] ${
+                  activeTab === 'search'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+                }`}
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>1. Jantri Finder (જંત્રી ભાવ)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('calc')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-[13px] ${
+                  activeTab === 'calc'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+                }`}
+              >
+                <Calculator className="h-3.5 w-3.5" />
+                <span>2. Calculator (કેલ્ક્યુલેટર)</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActiveTab('lease')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-[13px] ${
+                activeTab === 'lease'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+              }`}
+            >
+              <Scale className="h-3.5 w-3.5" />
+              <span>1. Lease Calculator (ભાડાપટ્ટો)</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveTab('bill')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-[13px] ${
               activeTab === 'bill'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
             }`}
           >
             <FileText className="h-3.5 w-3.5" />
-            <span>બિલ / Bill</span>
+            <span>{billSource === 'jantri' ? '3. Bill (બિલ)' : '2. Bill (બિલ)'}</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('register')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-[13px] ${
               activeTab === 'register'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
             }`}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
-            <span>3. Bill Register / રજિસ્ટર</span>
-            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+            <span>{billSource === 'jantri' ? '4. Bill Register (રજિસ્ટર)' : '3. Bill Register (રજિસ્ટર)'}</span>
+            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-slate-900">
               {savedBills.length}
             </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('lease')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              activeTab === 'lease'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
-            }`}
-          >
-            <Scale className="h-3.5 w-3.5" />
-            <span>4. Lease / ભાડાપટ્ટો</span>
           </button>
         </div>
       </div>
@@ -2425,18 +2482,10 @@ export function JantriBillWorkspace() {
                 <button
                   type="button"
                   onClick={handleDownloadXlsx}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:text-[13px]"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
                   <span>Download Excel (.xlsx)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClearRegister}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Clear Register</span>
                 </button>
               </div>
             </div>
@@ -2689,56 +2738,59 @@ export function JantriBillWorkspace() {
           </div>
 
           {/* Gujarat Stamp Amendment Act 2025 Reference Table */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4 dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="rounded-lg bg-lime-100 p-2 text-center text-xs font-bold text-slate-900 sm:text-sm">
-              ગુજરાત સ્ટેમ્પ સુધારા અધિનિયમ, ૨૦૨૫ મુજબ સ્ટેમ્પ ડ્યુટીના દરો દર્શાવતું કોષ્ટક
+          <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-center text-xs font-bold text-emerald-950 sm:text-sm dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200">
+              Gujarat Stamp Amendment Act 2025 — Lease Duty Rates (ગુજરાત સ્ટેમ્પ સુધારા અધિનિયમ, ૨૦૨૫)
             </h3>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] border-collapse text-xs">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+              <table className="w-full min-w-[680px] border-collapse text-xs sm:text-[13px]">
                 <thead>
                   <tr>
-                    <th colSpan={4} className="border border-slate-400 bg-rose-100 p-2 text-slate-900">
-                      આર્ટીકલ-૩૦ (ભાડાપટ્ટો / Lease)
+                    <th
+                      colSpan={4}
+                      className="border-b border-slate-200 bg-slate-900 p-2.5 text-center font-bold text-amber-300 dark:border-slate-700"
+                    >
+                      Article 30 — Lease (આર્ટીકલ-૩૦ · ભાડાપટ્ટો)
                     </th>
                   </tr>
-                  <tr className="bg-sky-100 text-slate-900">
-                    <th className="border border-slate-400 p-2">ભાડાપટ્ટાની મુદ્દત</th>
-                    <th className="border border-slate-400 p-2">સ્ટેમ્પ ડ્યુટી</th>
-                    <th className="border border-slate-400 p-2">નોંધણી ફી મુદ્દત</th>
-                    <th className="border border-slate-400 p-2">નોંધણી ફી</th>
+                  <tr className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                    <th className="border border-slate-200 p-2.5 dark:border-slate-700">ભાડાપટ્ટાની મુદ્દત</th>
+                    <th className="border border-slate-200 p-2.5 dark:border-slate-700">સ્ટેમ્પ ડ્યુટી</th>
+                    <th className="border border-slate-200 p-2.5 dark:border-slate-700">નોંધણી ફી મુદ્દત</th>
+                    <th className="border border-slate-200 p-2.5 dark:border-slate-700">નોંધણી ફી</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-200 text-slate-700 dark:divide-slate-700 dark:text-slate-200">
                   <tr>
-                    <td className="border border-slate-400 p-2">૧ વર્ષથી ઓછી</td>
-                    <td className="border border-slate-400 p-2">રહેણાંક: ₹૭૦૦/- ફિક્સ · વાણીજ્ય: ₹૧૪૦૦/- ફિક્સ</td>
-                    <td className="border border-slate-400 p-2">૧ વર્ષથી ઓછી</td>
-                    <td className="border border-slate-400 p-2">કુલ ભાડાની રકમ ઉપર ૧%</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૧ વર્ષથી ઓછી</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">રહેણાંક: ₹૭૦૦/- ફિક્સ · વાણીજ્ય: ₹૧૪૦૦/- ફિક્સ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૧ વર્ષથી ઓછી</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">કુલ ભાડાની રકમ ઉપર ૧%</td>
                   </tr>
                   <tr>
-                    <td className="border border-slate-400 p-2">૧ થી ૫ વર્ષ</td>
-                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૧.૪% (રહેણાંક ઓછામાં ઓછા ₹૧૪૦૦, વાણીજ્ય ₹૭૦૦૦)</td>
-                    <td className="border border-slate-400 p-2">૧ થી ૧૦ વર્ષ</td>
-                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૧%</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૧ થી ૫ વર્ષ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">સરેરાશ વાર્ષિક ભાડાના ૧.૪% (રહેણાંક ઓછામાં ઓછા ₹૧૪૦૦, વાણીજ્ય ₹૭૦૦૦)</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૧ થી ૧૦ વર્ષ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">સરેરાશ વાર્ષિક ભાડાના ૧%</td>
                   </tr>
                   <tr>
-                    <td className="border border-slate-400 p-2">૫ થી ૧૫ વર્ષ</td>
-                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૨.૮% (ઓછામાં ઓછા ₹૧૪,૦૦૦/-)</td>
-                    <td className="border border-slate-400 p-2">૧૦ થી ૩૦ વર્ષ</td>
-                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૨ ગણી રકમ ઉપર ૧%</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૫ થી ૧૫ વર્ષ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">સરેરાશ વાર્ષિક ભાડાના ૨.૮% (ઓછામાં ઓછા ₹૧૪,૦૦૦/-)</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૧૦ થી ૩૦ વર્ષ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">સરેરાશ વાર્ષિક ભાડાના ૨ ગણી રકમ ઉપર ૧%</td>
                   </tr>
                   <tr>
-                    <td className="border border-slate-400 p-2">૧૫ થી ૩૦ વર્ષ</td>
-                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૪.૨% (ઓછામાં ઓછા ₹૨૮,૦૦૦/-)</td>
-                    <td className="border border-slate-400 p-2">૩૦ થી ૯૮ વર્ષ</td>
-                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૩ ગણી રકમ ઉપર ૧%</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૧૫ થી ૩૦ વર્ષ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">સરેરાશ વાર્ષિક ભાડાના ૪.૨% (ઓછામાં ઓછા ₹૨૮,૦૦૦/-)</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૩૦ થી ૯૮ વર્ષ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">સરેરાશ વાર્ષિક ભાડાના ૩ ગણી રકમ ઉપર ૧%</td>
                   </tr>
                   <tr>
-                    <td className="border border-slate-400 p-2">૩૦ થી ૯૯ વર્ષ / ૯૯+ વર્ષ</td>
-                    <td className="border border-slate-400 p-2">અવેજ/બજાર કીમતના ૩.૫% (૯૯+ વર્ષ માટે ૪.૯%)</td>
-                    <td className="border border-slate-400 p-2">૯૮ વર્ષથી વધુ</td>
-                    <td className="border border-slate-400 p-2">સરેરાશ વાર્ષિક ભાડાના ૫ ગણી રકમ ઉપર ૧%</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૩૦ થી ૯૯ વર્ષ / ૯૯+ વર્ષ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">અવેજ/બજાર કીમતના ૩.૫% (૯૯+ વર્ષ માટે ૪.૯%)</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">૯૮ વર્ષથી વધુ</td>
+                    <td className="border border-slate-200 p-2.5 dark:border-slate-700">સરેરાશ વાર્ષિક ભાડાના ૫ ગણી રકમ ઉપર ૧%</td>
                   </tr>
                 </tbody>
               </table>
