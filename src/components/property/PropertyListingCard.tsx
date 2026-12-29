@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Property } from '@/types';
 import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import { InquiryForm } from '@/components/inquiry/InquiryForm';
+import { WhatsAppShareButton } from '@/components/property/WhatsAppShareButton';
 import { Building, MapPin, Heart, Check, X } from 'lucide-react';
 
 interface PropertyListingCardProps {
@@ -178,6 +179,7 @@ export function PropertyListingCard({ property }: PropertyListingCardProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            <WhatsAppShareButton property={property} variant="icon" brandName="RV Group Ltd" />
             <Link
               href={`/properties/${property.slug}`}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"

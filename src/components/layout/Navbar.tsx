@@ -109,7 +109,7 @@ export function Navbar() {
                   : 'text-slate-600 hover:text-black dark:text-slate-300 dark:hover:text-white'
               }`}
             >
-              <span>Legal Help</span>
+              <span>TVA Consultation</span>
               <span className="rounded bg-[#0B192C] px-1.5 py-0.5 text-[9px] font-bold text-[#D4AF37]">
                 7/12
               </span>
@@ -352,6 +352,20 @@ export function Navbar() {
             >
               <Layers className="h-4 w-4 text-slate-400" />
               <span>Plots, Land &amp; Farms</span>
+            </Link>
+
+            <Link
+              href="/legal-help"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex min-h-[42px] items-center justify-between rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 hover:text-black dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+            >
+              <span className="flex items-center gap-3">
+                <Shield className="h-4 w-4 text-slate-400" />
+                <span>TVA Consultation</span>
+              </span>
+              <span className="rounded bg-[#0B192C] px-1.5 py-0.5 text-[9px] font-bold text-[#D4AF37]">
+                7/12
+              </span>
             </Link>
 
             {!user && (

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api, API_BASE_URL } from '@/lib/api';
 import { Property } from '@/types';
 import { formatPrice, formatRatePerUnit } from '@/lib/utils';
+import { WhatsAppShareButton } from '@/components/property/WhatsAppShareButton';
 import {
   PlusCircle,
   Building,
@@ -407,6 +408,11 @@ export default function AgentPropertiesPage() {
                                 <Share2 className="h-3 w-3" />
                                 Share
                               </button>
+                              <WhatsAppShareButton
+                                property={property}
+                                variant="compact"
+                                brandName="RV Group Ltd"
+                              />
                             </div>
                           </td>
 

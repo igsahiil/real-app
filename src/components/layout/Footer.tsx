@@ -73,7 +73,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/legal-help" className="font-semibold text-[#D4AF37] transition hover:text-amber-300">
-                  6-Point Buyer&apos;s Legal Guide (7/12)
+                  TVA Consultation (7/12)
                 </Link>
               </li>
               <li>

@@ -8,6 +8,7 @@ import { PropertyDetailMap } from '@/components/map/PropertyDetailMap';
 import { GovernmentRecordsCard } from '@/components/property/GovernmentRecordsCard';
 import { PropertyMediaSlider } from '@/components/property/PropertyMediaSlider';
 import { PropertyKeySpecsCard } from '@/components/property/PropertyKeySpecsCard';
+import { WhatsAppShareButton } from '@/components/property/WhatsAppShareButton';
 
 interface PageProps {
   params: Promise<{ token: string }>;
@@ -155,6 +156,14 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
               Price Negotiable
             </div>
           )}
+          <div className="mt-3 flex sm:justify-end">
+            <WhatsAppShareButton
+              property={property}
+              sharePath={`/properties/private/${token}`}
+              brandName="RV Group Ltd"
+              showCopyFallback
+            />
+          </div>
         </div>
       </div>
 

@@ -74,7 +74,7 @@ export default function AdminAgentsPage() {
   const handleApprove = async (agentId: string) => {
     setActionLoading(agentId);
     try {
-      await api.patch(`/api/v1/admin/agents/${agentId}/verify`, { status: 'approved' });
+      await api.post(`/api/v1/admin/agents/${agentId}/verify`, { status: 'approved' });
       fetchAgents();
       if (selectedAgent?._id === agentId) setSelectedAgent(null);
     } catch (err: unknown) {
@@ -91,7 +91,7 @@ export default function AdminAgentsPage() {
   const handleToggleJantri = async (agentId: string, nextValue: boolean) => {
     setActionLoading(agentId);
     try {
-      await api.patch(`/api/v1/admin/agents/${agentId}/jantri`, { jantriEnabled: nextValue });
+      await api.post(`/api/v1/admin/agents/${agentId}/jantri`, { jantriEnabled: nextValue });
       setAgents((prev) =>
         prev.map((a) => (a._id === agentId ? { ...a, jantriEnabled: nextValue } : a))
       );
@@ -116,7 +116,7 @@ export default function AdminAgentsPage() {
     }
     setActionLoading(rejectModal.agentId);
     try {
-      await api.patch(`/api/v1/admin/agents/${rejectModal.agentId}/verify`, {
+      await api.post(`/api/v1/admin/agents/${rejectModal.agentId}/verify`, {
         status: 'rejected',
         rejectionReason: rejectModal.reason,
       });

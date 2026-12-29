@@ -8,6 +8,7 @@ import { PropertyDetailMap } from '@/components/map/PropertyDetailMap';
 import { GovernmentRecordsCard } from '@/components/property/GovernmentRecordsCard';
 import { PropertyMediaSlider } from '@/components/property/PropertyMediaSlider';
 import { PropertyKeySpecsCard } from '@/components/property/PropertyKeySpecsCard';
+import { WhatsAppShareButton } from '@/components/property/WhatsAppShareButton';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -136,6 +137,18 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
           {property.maintenance ? (
             <p className="text-xs text-slate-400">+ ₹{property.maintenance}/mo maintenance</p>
           ) : null}
+          <div className="mt-3 flex sm:justify-end">
+            <WhatsAppShareButton
+              property={property}
+              sharePath={
+                resolvedSearchParams?.shareToken
+                  ? `/properties/${property.slug}?shareToken=${resolvedSearchParams.shareToken}`
+                  : `/properties/${property.slug}`
+              }
+              brandName="RV Group Ltd"
+              showCopyFallback
+            />
+          </div>
         </div>
       </div>
 
