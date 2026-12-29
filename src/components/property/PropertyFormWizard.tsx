@@ -195,7 +195,12 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
             pincode: p.location?.pincode || '',
             address: p.location?.address || '',
             coordinates: coords,
-            boundary: p.location?.boundary,
+            boundary:
+              p.location?.boundary?.type === 'Polygon' &&
+              Array.isArray(p.location?.boundary?.coordinates) &&
+              p.location.boundary.coordinates[0]?.length >= 3
+                ? p.location.boundary
+                : undefined,
           },
           details: {
             bedrooms: Number(p.details?.bedrooms ?? p.features?.bedrooms ?? 3),
@@ -497,17 +502,34 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
 
     setLoading(true);
     setError(null);
+    const sanitizedBoundary =
+      formData.location.boundary?.type === 'Polygon' &&
+      Array.isArray(formData.location.boundary.coordinates) &&
+      formData.location.boundary.coordinates[0]?.length >= 3
+        ? formData.location.boundary
+        : undefined;
+    const payload = {
+      ...formData,
+      location: {
+        ...formData.location,
+        ...(sanitizedBoundary ? { boundary: sanitizedBoundary } : { boundary: undefined }),
+      },
+    };
+    if (!sanitizedBoundary) {
+      delete payload.location.boundary;
+    }
+
     try {
       if (mode === 'edit' && propertyId) {
-        await api.put(`/api/v1/agent/properties/${propertyId}`, formData);
+        await api.put(`/api/v1/agent/properties/${propertyId}`, payload);
         router.push('/agent/properties');
       } else if (user && (user.role === 'agent' || user.role === 'admin')) {
-        await api.post('/api/v1/agent/properties', formData);
+        await api.post('/api/v1/agent/properties', payload);
         router.push(user.role === 'admin' ? '/admin/properties' : '/agent/properties');
       } else {
         await api.post(
           '/api/v1/properties',
-          user ? formData : { ...formData, guestContact }
+          user ? payload : { ...payload, guestContact }
         );
         setSubmittedForReview(true);
       }
