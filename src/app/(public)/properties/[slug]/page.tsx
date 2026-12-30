@@ -9,6 +9,7 @@ import { GovernmentRecordsCard } from '@/components/property/GovernmentRecordsCa
 import { PropertyMediaSlider } from '@/components/property/PropertyMediaSlider';
 import { PropertyKeySpecsCard } from '@/components/property/PropertyKeySpecsCard';
 import { WhatsAppShareButton } from '@/components/property/WhatsAppShareButton';
+import { SITE_CONFIG, absoluteUrl, buildBreadcrumbJsonLd, buildPropertyJsonLd } from '@/lib/seo';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -47,15 +48,39 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
   const { property } = data;
   const isPrivate = property.visibility === 'private' || data.isPrivateView;
+  const pageUrl = absoluteUrl(`/properties/${property.slug || slug}`);
+  const locationText = [property.location?.locality, property.location?.city]
+    .filter(Boolean)
+    .join(', ');
+  const priceText = property.price ? formatPrice(property.price) : '';
+  const metaTitle = [property.title, locationText, priceText].filter(Boolean).join(' · ');
+  const metaDescription = (
+    property.description ||
+    `${property.propertyType} for ${property.listingType} in ${locationText || 'Gujarat'}${priceText ? ` — ${priceText}` : ''}.`
+  ).slice(0, 160);
+  const ogImages = property.images?.[0]?.url
+    ? [{ url: property.images[0].url, alt: property.title }]
+    : [{ url: SITE_CONFIG.ogImage, alt: SITE_CONFIG.legalName }];
 
   return {
-    title: `${property.title} | RV Group Ltd`,
-    description: property.description.slice(0, 160),
+    title: metaTitle,
+    description: metaDescription,
+    alternates: isPrivate ? undefined : { canonical: pageUrl },
     robots: isPrivate ? { index: false, follow: false } : undefined,
     openGraph: {
-      title: property.title,
-      description: property.description.slice(0, 160),
-      images: property.images?.[0]?.url ? [{ url: property.images[0].url }] : [],
+      type: 'article',
+      locale: SITE_CONFIG.locale,
+      url: pageUrl,
+      siteName: SITE_CONFIG.legalName,
+      title: metaTitle,
+      description: metaDescription,
+      images: ogImages,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: metaTitle,
+      description: metaDescription,
+      images: [ogImages[0].url],
     },
   };
 }
@@ -70,6 +95,8 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
   }
 
   const { property, agentProfile, isPrivateView } = data;
+  const isPrivateListing = isPrivateView || property.visibility === 'private';
+  const pageUrl = absoluteUrl(`/properties/${property.slug || slug}`);
   const agent = typeof property.agentId === 'object' && property.agentId !== null 
     ? (property.agentId as { name?: string; email?: string; phone?: string }) 
     : null;
@@ -81,8 +108,30 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
       ? 'Commercial'
       : 'Residential';
 
+  const propertyJsonLd = !isPrivateListing ? buildPropertyJsonLd(property, pageUrl) : null;
+  const breadcrumbJsonLd = !isPrivateListing
+    ? buildBreadcrumbJsonLd([
+        { name: 'Home', url: absoluteUrl('/') },
+        { name: 'Properties', url: absoluteUrl('/properties') },
+        { name: categoryLabel, url: absoluteUrl(`/properties?category=${property.category}`) },
+        { name: property.title, url: pageUrl },
+      ])
+    : null;
+
   return (
     <div className="container mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {propertyJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(propertyJsonLd) }}
+        />
+      )}
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
       {/* Private Listing Exclusive Banner */}
       {(isPrivateView || property.visibility === 'private') && (
         <div className="mb-6 flex items-center gap-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/80 p-4 text-indigo-900 shadow-sm dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-200">

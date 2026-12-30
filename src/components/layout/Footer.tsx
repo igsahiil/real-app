@@ -120,7 +120,28 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row">
+        <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-800/80 pt-5 text-xs">
+          <span className="font-bold uppercase tracking-wider text-[#D4AF37]">Explore Gujarat:</span>
+          {[
+            ['Ahmedabad', 'ahmedabad'],
+            ['Gandhinagar', 'gandhinagar'],
+            ['Mehsana', 'mehsana'],
+            ['Kadi', 'kadi'],
+            ['Surat', 'surat'],
+            ['Vadodara', 'vadodara'],
+            ['Rajkot', 'rajkot'],
+          ].map(([label, slug]) => (
+            <Link
+              key={slug}
+              href={`/properties/in/${slug}`}
+              className="text-slate-400 transition hover:text-emerald-400"
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-6 flex flex-col items-center justify-between border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row">
           <p>© {new Date().getFullYear()} RV Group Ltd. All rights reserved.</p>
           <p className="mt-2 flex items-center gap-1 sm:mt-0">
             PLOTS &bull; FARMS &bull; HOMES &bull; COMMERCIAL &bull; GujRERA &amp; AnyRoR Compliant

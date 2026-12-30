@@ -30,7 +30,7 @@ interface WhatsAppShareButtonProps {
 export function WhatsAppShareButton({
   property,
   sharePath,
-  brandName = 'TrueBhumi.in',
+  brandName = 'RV Group Ltd',
   variant = 'pill',
   showCopyFallback = false,
   className = '',
