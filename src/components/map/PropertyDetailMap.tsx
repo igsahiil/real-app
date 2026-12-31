@@ -105,27 +105,9 @@ export function PropertyDetailMap({
         zoomControl: false,
       });
 
-      // Google Maps high-resolution tile layers with user API Key
-      const googleRoadmap = createGoogleMapsTileLayer(L, 'roadmap');
+      // Google Satellite Hybrid layer only
       const googleHybrid = createGoogleMapsTileLayer(L, 'hybrid');
-      const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
-      });
-
-      // Default active base layer is Google Maps Roadmap
-      googleRoadmap.addTo(map);
-
-      // Layer switcher control
-      L.control.layers(
-        {
-          'Google Roadmap': googleRoadmap,
-          'Google Satellite Hybrid': googleHybrid,
-          'OpenStreetMap': osm,
-        },
-        undefined,
-        { position: 'topright' }
-      ).addTo(map);
+      googleHybrid.addTo(map);
 
       L.control.zoom({ position: 'topright' }).addTo(map);
 
