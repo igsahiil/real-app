@@ -180,6 +180,7 @@ export function HeroMapSection() {
             selectedProperty={selectedProperty}
             onSelectProperty={setSelectedProperty}
             controlsTopOffsetClass="top-4 lg:top-20"
+            satelliteOnly
           />
 
           {/* Desktop Left-to-Right Smooth Dark Royal Navy Mask (Pointer-events-none so map stays interactive) */}

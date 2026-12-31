@@ -25,6 +25,7 @@ interface CatalogMapViewProps {
   selectedProperty?: Property | null;
   onSelectProperty?: (property: Property | null) => void;
   controlsTopOffsetClass?: string;
+  satelliteOnly?: boolean;
 }
 
 export function CatalogMapView({
@@ -33,6 +34,7 @@ export function CatalogMapView({
   selectedProperty,
   onSelectProperty,
   controlsTopOffsetClass = 'top-4',
+  satelliteOnly = false,
 }: CatalogMapViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<LeafletMap | null>(null);
@@ -40,7 +42,9 @@ export function CatalogMapView({
   const hybridLayerRef = useRef<LeafletTileLayer | null>(null);
   const [mounted, setMounted] = useState(false);
   const [hoveredProperty, setHoveredProperty] = useState<Property | null>(null);
-  const [activeLayer, setActiveLayer] = useState<'roadmap' | 'satellite'>('roadmap');
+  const [activeLayer, setActiveLayer] = useState<'roadmap' | 'satellite'>(
+    satelliteOnly ? 'satellite' : 'roadmap'
+  );
   const [isFavorited, setIsFavorited] = useState<Record<string, boolean>>({});
   const leaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -142,7 +146,11 @@ export function CatalogMapView({
       hybridLayerRef.current = googleHybrid;
 
       // Default active layer
-      googleRoadmap.addTo(map);
+      if (satelliteOnly) {
+        googleHybrid.addTo(map);
+      } else {
+        googleRoadmap.addTo(map);
+      }
 
       const markersGroup = L.featureGroup();
 
@@ -285,29 +293,31 @@ export function CatalogMapView({
         style={{ minHeight: '360px', height: '100%', width: '100%' }}
       />
 
-      {/* Top Right: Layer Switcher Pill [Map] [Satellite] matching reference image */}
-      <div className={`absolute ${controlsTopOffsetClass} right-4 z-[999] flex items-center rounded-2xl border border-white/20 bg-slate-900/85 p-1 shadow-xl backdrop-blur-md`}>
-        <button
-          type="button"
-          onClick={() => switchMapLayer('roadmap')}
-          className={`min-h-[34px] rounded-xl px-3.5 py-1 text-xs font-bold transition ${activeLayer === 'roadmap'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-300 hover:text-white'
-            }`}
-        >
-          Map
-        </button>
-        <button
-          type="button"
-          onClick={() => switchMapLayer('satellite')}
-          className={`min-h-[34px] rounded-xl px-3.5 py-1 text-xs font-bold transition ${activeLayer === 'satellite'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-300 hover:text-white'
-            }`}
-        >
-          Satellite
-        </button>
-      </div>
+      {/* Top Right: Layer Switcher Pill [Map] [Satellite] */}
+      {!satelliteOnly && (
+        <div className={`absolute ${controlsTopOffsetClass} right-4 z-[999] flex items-center rounded-2xl border border-white/20 bg-slate-900/85 p-1 shadow-xl backdrop-blur-md`}>
+          <button
+            type="button"
+            onClick={() => switchMapLayer('roadmap')}
+            className={`min-h-[34px] rounded-xl px-3.5 py-1 text-xs font-bold transition ${activeLayer === 'roadmap'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-300 hover:text-white'
+              }`}
+          >
+            Map
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMapLayer('satellite')}
+            className={`min-h-[34px] rounded-xl px-3.5 py-1 text-xs font-bold transition ${activeLayer === 'satellite'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-300 hover:text-white'
+              }`}
+          >
+            Satellite
+          </button>
+        </div>
+      )}
 
       {/* Bottom Right: Map Controls (Fullscreen, Locate Me, Zoom In/Out) */}
       <div className="absolute right-4 bottom-24 z-[999] flex flex-col items-center gap-1.5 rounded-2xl border border-white/20 bg-slate-900/85 p-1.5 shadow-xl backdrop-blur-md">
