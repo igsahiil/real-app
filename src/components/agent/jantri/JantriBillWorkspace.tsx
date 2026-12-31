@@ -1128,9 +1128,10 @@ export function JantriBillWorkspace() {
     );
   }, [savedBills, registerSearch]);
 
-  const inputCls =
-    'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm sm:text-[15px] text-slate-900 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-800';
-  const labelCls = 'mb-1.5 block text-xs sm:text-[13px] font-semibold text-slate-700 dark:text-slate-200';
+  const inputBaseCls =
+    'h-11 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm sm:text-[15px] text-slate-900 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-800';
+  const inputCls = `w-full ${inputBaseCls}`;
+  const labelCls = 'mb-1.5 block text-xs sm:text-[13px] font-semibold leading-snug text-slate-700 dark:text-slate-200';
 
   return (
     <div className="space-y-5">
@@ -3059,8 +3060,8 @@ export function JantriBillWorkspace() {
               Easy Lease Calculator (ભાડાપટ્ટો — GARVI 2.0)
             </h2>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
+            <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="sm:col-span-2">
                 <label className={labelCls}>1. Property Type (મિલકત)</label>
                 <select
                   className={inputCls}
@@ -3071,7 +3072,7 @@ export function JantriBillWorkspace() {
                   <option value="com">Commercial (વાણીજ્ય)</option>
                 </select>
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className={labelCls}>2. Initial Monthly Rent (₹)</label>
                 <input
                   type="number"
@@ -3084,18 +3085,7 @@ export function JantriBillWorkspace() {
                 />
               </div>
               <div>
-                <label className={labelCls}>GST on Rent (વાણીજ્ય માટે)</label>
-                <select
-                  className={inputCls}
-                  value={lsGst}
-                  onChange={(e) => setLsGst(e.target.value)}
-                >
-                  <option value="0">No GST (GST નથી)</option>
-                  <option value="18">Add 18% GST (18% GST ઉમેરો)</option>
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>Years (મુદ્દત — વર્ષ)</label>
+                <label className={labelCls}>Years (વર્ષ)</label>
                 <input
                   type="number"
                   min="0"
@@ -3107,7 +3097,7 @@ export function JantriBillWorkspace() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Months (મુદ્દત — મહિના)</label>
+                <label className={labelCls}>Months (મહિના)</label>
                 <input
                   type="number"
                   min="0"
@@ -3118,7 +3108,7 @@ export function JantriBillWorkspace() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Annual Hike % (ભાવ વધારો)</label>
+                <label className={labelCls}>Hike % (વધારો)</label>
                 <input
                   type="number"
                   min="0"
@@ -3129,7 +3119,7 @@ export function JantriBillWorkspace() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Hike Every (દર કેટલા વર્ષે)</label>
+                <label className={labelCls}>Every (વર્ષે)</label>
                 <input
                   type="number"
                   min="0"
@@ -3139,57 +3129,18 @@ export function JantriBillWorkspace() {
                   onChange={(e) => setLsEvery(e.target.value)}
                 />
               </div>
-              <div>
-                <label className={labelCls}>Advance Rent (એડવાન્સ ભાડું)</label>
-                <div className="flex gap-2">
-                  <select
-                    aria-label="Advance rent unit"
-                    className={`${inputCls} w-28 shrink-0`}
-                    value={lsAdvUnit}
-                    onChange={(e) => setLsAdvUnit(e.target.value)}
-                  >
-                    <option value="0">₹</option>
-                    <option value="1">Months</option>
-                    <option value="12">Years</option>
-                  </select>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    aria-label="Advance rent value"
-                    className={inputCls}
-                    value={lsAdvQty}
-                    onChange={(e) => setLsAdvQty(e.target.value)}
-                    placeholder="0"
-                  />
-                </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>GST on Rent (વાણીજ્ય માટે)</label>
+                <select
+                  className={inputCls}
+                  value={lsGst}
+                  onChange={(e) => setLsGst(e.target.value)}
+                >
+                  <option value="0">No GST (GST નથી)</option>
+                  <option value="18">Add 18% GST (18% GST ઉમેરો)</option>
+                </select>
               </div>
-              <div>
-                <label className={labelCls}>Security Deposit (ડિપોઝિટ)</label>
-                <div className="flex gap-2">
-                  <select
-                    aria-label="Deposit unit"
-                    className={`${inputCls} w-28 shrink-0`}
-                    value={lsDepUnit}
-                    onChange={(e) => setLsDepUnit(e.target.value)}
-                  >
-                    <option value="0">₹</option>
-                    <option value="1">Months</option>
-                    <option value="12">Years</option>
-                  </select>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    aria-label="Deposit value"
-                    className={inputCls}
-                    value={lsDepQty}
-                    onChange={(e) => setLsDepQty(e.target.value)}
-                    placeholder="0"
-                  />
-                </div>
-              </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className={labelCls}>
                   Market Value / Consideration (₹) {leaseCalc.showMarketValue ? '*' : '(optional 4.9% cap)'}
                 </label>
@@ -3203,7 +3154,57 @@ export function JantriBillWorkspace() {
                   placeholder="Optional up to 30 yrs"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Advance Rent (એડવાન્સ ભાડું)</label>
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Advance rent unit"
+                    className={`${inputBaseCls} w-24 shrink-0`}
+                    value={lsAdvUnit}
+                    onChange={(e) => setLsAdvUnit(e.target.value)}
+                  >
+                    <option value="0">₹</option>
+                    <option value="1">Months</option>
+                    <option value="12">Years</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    aria-label="Advance rent value"
+                    className={`${inputBaseCls} min-w-0 flex-1`}
+                    value={lsAdvQty}
+                    onChange={(e) => setLsAdvQty(e.target.value)}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Security Deposit (ડિપોઝિટ)</label>
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Deposit unit"
+                    className={`${inputBaseCls} w-24 shrink-0`}
+                    value={lsDepUnit}
+                    onChange={(e) => setLsDepUnit(e.target.value)}
+                  >
+                    <option value="0">₹</option>
+                    <option value="1">Months</option>
+                    <option value="12">Years</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    aria-label="Deposit value"
+                    className={`${inputBaseCls} min-w-0 flex-1`}
+                    value={lsDepQty}
+                    onChange={(e) => setLsDepQty(e.target.value)}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
                 <label className={labelCls}>Service / Documentation Fee (₹)</label>
                 <input
                   type="number"
@@ -3215,7 +3216,7 @@ export function JantriBillWorkspace() {
                   placeholder="0"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className={labelCls}>Other Charges (₹)</label>
                 <input
                   type="number"
