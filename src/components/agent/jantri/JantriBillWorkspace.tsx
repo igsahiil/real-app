@@ -2336,7 +2336,7 @@ export function JantriBillWorkspace() {
               <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">
                 Bill Options (બિલ સેટિંગ્સ)
               </h2>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className={labelCls}>Bill language (બિલની ભાષા)</label>
                   <select
@@ -2358,6 +2358,18 @@ export function JantriBillWorkspace() {
                     <option value="temp">Temporary bill (હંગામી બિલ)</option>
                     <option value="final">Final bill (ફાઇનલ બિલ)</option>
                   </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Advance received ₹ (એડવાન્સ જમા)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    className={inputCls}
+                    value={advance}
+                    onChange={(e) => setAdvance(e.target.value)}
+                    placeholder="0"
+                  />
                 </div>
               </div>
             </div>
