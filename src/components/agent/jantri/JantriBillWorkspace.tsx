@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Eye,
   FileSpreadsheet,
   FileText,
   Loader2,
@@ -165,6 +166,7 @@ export function JantriBillWorkspace() {
   const [roadFilter, setRoadFilter] = useState('');
   const [limit, setLimit] = useState(30);
   const [pdfModal, setPdfModal] = useState<{ url: string; title: string } | null>(null);
+  const [billPdfPreview, setBillPdfPreview] = useState(false);
 
   // Accordion states (Left pane of Calculator)
   const [openCalcSection, setOpenCalcSection] = useState(true);
@@ -2378,6 +2380,15 @@ export function JantriBillWorkspace() {
               <button
                 type="button"
                 disabled={!calcResult.hasBill}
+                onClick={() => setBillPdfPreview(true)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2.5 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>Preview PDF</span>
+              </button>
+              <button
+                type="button"
+                disabled={!calcResult.hasBill}
                 onClick={() => window.print()}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
               >
@@ -2408,10 +2419,48 @@ export function JantriBillWorkspace() {
               </div>
             ) : (
               <div
-                id="jantri-formal-bill"
-                lang={billLang}
-                className="rounded-2xl border border-slate-300 bg-white p-6 text-sm text-slate-900 shadow-md sm:p-8"
+                className={
+                  billPdfPreview
+                    ? 'fixed inset-0 z-[2000] flex flex-col bg-slate-900/90 p-3 backdrop-blur-sm sm:p-6'
+                    : ''
+                }
               >
+                {billPdfPreview && (
+                  <div className="no-print mx-auto mb-3 flex w-full max-w-[820px] items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-lg">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <FileText className="h-4 w-4 shrink-0 text-amber-400" />
+                      <span className="truncate text-sm font-bold">
+                        Bill PDF Preview — {billNo.trim() || 'Draft'}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>Print / Save PDF</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBillPdfPreview(false)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-800 text-slate-200 hover:bg-slate-700"
+                        aria-label="Close Bill PDF Preview"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className={billPdfPreview ? 'flex-1 overflow-y-auto pb-6' : ''}>
+                  <div
+                    id="jantri-formal-bill"
+                    lang={billLang}
+                    className={`rounded-2xl border border-slate-300 bg-white p-6 text-sm text-slate-900 shadow-md sm:p-8 ${
+                      billPdfPreview ? 'mx-auto min-h-[297mm] max-w-[210mm] shadow-2xl' : ''
+                    }`}
+                  >
                 {/* Letterhead */}
                 <div className="mb-4 border-b-4 border-double border-emerald-900 pb-4 text-center">
                   <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-emerald-700">
@@ -2611,6 +2660,8 @@ export function JantriBillWorkspace() {
                       {calcResult.L.auth}
                     </div>
                   </div>
+                </div>
+                </div>
                 </div>
               </div>
             )}

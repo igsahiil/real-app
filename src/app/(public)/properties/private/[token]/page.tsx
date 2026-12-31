@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { MapPin, ShieldCheck, Check, Lock, AlertTriangle, ArrowLeft, Video, FileText, ExternalLink } from 'lucide-react';
+import { MapPin, ShieldCheck, Check, Lock, AlertTriangle, ArrowLeft, Video, ExternalLink } from 'lucide-react';
 import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import { Property, AgentProfile } from '@/types';
 import { InquiryForm } from '@/components/inquiry/InquiryForm';
@@ -9,6 +9,7 @@ import { GovernmentRecordsCard } from '@/components/property/GovernmentRecordsCa
 import { PropertyMediaSlider } from '@/components/property/PropertyMediaSlider';
 import { PropertyKeySpecsCard } from '@/components/property/PropertyKeySpecsCard';
 import { WhatsAppShareButton } from '@/components/property/WhatsAppShareButton';
+import { PropertyDocumentsCard } from '@/components/property/PropertyDocumentsCard';
 
 interface PageProps {
   params: Promise<{ token: string }>;
@@ -240,29 +241,7 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
               )}
 
               {property.documents && property.documents.length > 0 && (
-                <div>
-                  <h3 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
-                    <FileText className="h-5 w-5 text-emerald-600" />
-                    Brochures &amp; Floor Plans (PDF)
-                  </h3>
-                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {property.documents.map((doc, idx) => (
-                      <a
-                        key={idx}
-                        href={doc.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          <FileText className="h-4 w-4 shrink-0 text-rose-500" />
-                          <span className="truncate">{doc.name}</span>
-                        </span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
+                <PropertyDocumentsCard documents={property.documents} />
               )}
             </div>
           )}
