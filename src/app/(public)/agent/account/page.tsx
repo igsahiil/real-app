@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { api } from '@/lib/api';
 import {
@@ -16,6 +17,7 @@ import {
   CheckCircle2,
   Save,
   Loader2,
+  Lock,
 } from 'lucide-react';
 
 export default function AgentAccountPage() {
@@ -23,6 +25,48 @@ export default function AgentAccountPage() {
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [pwdForm, setPwdForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdSuccess, setPwdSuccess] = useState<string | null>(null);
+  const [pwdError, setPwdError] = useState<string | null>(null);
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdSuccess(null);
+    setPwdError(null);
+
+    if (pwdForm.newPassword.length < 6) {
+      setPwdError('New password must be at least 6 characters.');
+      return;
+    }
+    if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+      setPwdError('New password and confirm password do not match.');
+      return;
+    }
+
+    setPwdSaving(true);
+    try {
+      await api.post('/api/v1/auth/change-password', {
+        currentPassword: pwdForm.currentPassword,
+        newPassword: pwdForm.newPassword,
+      });
+      setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPwdSuccess('Password updated successfully.');
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: string }).message)
+          : 'Failed to update password.';
+      setPwdError(msg);
+    } finally {
+      setPwdSaving(false);
+    }
+  };
 
   const [formData, setFormData] = useState({
     name: '',
@@ -252,6 +296,99 @@ export default function AgentAccountPage() {
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Change Password Section */}
+      <form
+        onSubmit={handleChangePassword}
+        className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
+              <Lock className="h-4 w-4 text-slate-500" />
+              <span>Change Password</span>
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Update your password by confirming your current password.
+            </p>
+          </div>
+          <Link
+            href="/forgot-password"
+            className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Forgot password? Reset via WhatsApp OTP
+          </Link>
+        </div>
+
+        {pwdSuccess && (
+          <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{pwdSuccess}</span>
+          </div>
+        )}
+
+        {pwdError && (
+          <div className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{pwdError}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Current Password
+            </label>
+            <input
+              type="password"
+              required
+              value={pwdForm.currentPassword}
+              onChange={(e) => setPwdForm((p) => ({ ...p, currentPassword: e.target.value }))}
+              placeholder="••••••••"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              New Password
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={pwdForm.newPassword}
+              onChange={(e) => setPwdForm((p) => ({ ...p, newPassword: e.target.value }))}
+              placeholder="At least 6 characters"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Confirm New Password
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={pwdForm.confirmPassword}
+              onChange={(e) => setPwdForm((p) => ({ ...p, confirmPassword: e.target.value }))}
+              placeholder="Re-enter password"
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={pwdSaving}
+            className="flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
+          >
+            {pwdSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+            <span>{pwdSaving ? 'Updating...' : 'Update Password'}</span>
           </button>
         </div>
       </form>
