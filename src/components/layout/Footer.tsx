@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CookieSettingsButton } from '@/components/legal/CookieSettingsButton';
 import { Mail, Phone, MapPin } from 'lucide-react';
 
 export function Footer() {
@@ -139,6 +140,23 @@ export function Footer() {
               {label}
             </Link>
           ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-800/80 pt-4 text-xs">
+          <span className="font-bold uppercase tracking-wider text-[#D4AF37]">Legal:</span>
+          <Link href="/terms" className="text-slate-400 transition hover:text-emerald-400">
+            Terms &amp; Conditions
+          </Link>
+          <Link href="/privacy" className="text-slate-400 transition hover:text-emerald-400">
+            Privacy Policy
+          </Link>
+          <Link href="/cookies" className="text-slate-400 transition hover:text-emerald-400">
+            Cookie Policy
+          </Link>
+          <Link href="/rights" className="text-slate-400 transition hover:text-emerald-400">
+            Rights &amp; Copyright
+          </Link>
+          <CookieSettingsButton className="text-slate-400 underline transition hover:text-emerald-400" />
         </div>
 
         <div className="mt-6 flex flex-col items-center justify-between border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row">

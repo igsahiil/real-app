@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { LegalConsentCheckbox } from '@/components/legal/LegalConsentCheckbox';
 import {
   Lock,
   Mail,
@@ -36,6 +37,7 @@ export default function LoginPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -64,6 +66,10 @@ export default function LoginPage() {
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and Cookie Policy to continue.');
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
@@ -82,6 +88,10 @@ export default function LoginPage() {
 
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and Cookie Policy to continue.');
+      return;
+    }
     setError(null);
     setDevOtpHint(null);
     setLoading(true);
@@ -212,9 +222,15 @@ export default function LoginPage() {
                 </div>
               </div>
 
+              <LegalConsentCheckbox
+                checked={acceptedTerms}
+                onChange={setAcceptedTerms}
+                context="auth"
+              />
+
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !acceptedTerms}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-emerald-700 disabled:opacity-50"
               >
                 <MessageCircle className="h-4 w-4" />
@@ -346,9 +362,15 @@ export default function LoginPage() {
               </div>
             </div>
 
+            <LegalConsentCheckbox
+              checked={acceptedTerms}
+              onChange={setAcceptedTerms}
+              context="auth"
+            />
+
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !acceptedTerms}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-black disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
             >
               {loading ? 'Authenticating...' : 'Sign In'}

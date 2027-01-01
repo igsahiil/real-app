@@ -40,6 +40,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_CONFIG.url}/properties`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
     { url: `${SITE_CONFIG.url}/legal-help`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${SITE_CONFIG.url}/calculators`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${SITE_CONFIG.url}/terms`, lastModified: now, changeFrequency: 'yearly', priority: 0.4 },
+    { url: `${SITE_CONFIG.url}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.4 },
+    { url: `${SITE_CONFIG.url}/cookies`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${SITE_CONFIG.url}/rights`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
   ];
 
   const cityRoutes: MetadataRoute.Sitemap = GUJARAT_SEO_CITIES.map((city) => ({

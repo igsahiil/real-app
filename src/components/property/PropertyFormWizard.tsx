@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { LegalConsentCheckbox } from '@/components/legal/LegalConsentCheckbox';
 import { formatPrice, formatRatePerUnit } from '@/lib/utils';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { LocationHierarchyFields } from '@/components/property/LocationHierarchyFields';
@@ -81,6 +82,7 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
   const [guestContact, setGuestContact] = useState({ name: '', phone: '', email: '' });
   const [fetching, setFetching] = useState(mode === 'edit');
   const [loading, setLoading] = useState(false);
+  const [acceptedLegal, setAcceptedLegal] = useState(mode === 'edit');
   const [error, setError] = useState<string | null>(null);
   const [propertyStatus, setPropertyStatus] = useState<string>('pending');
   const [boundaryCoords, setBoundaryCoords] = useState<[number, number][]>([]);
@@ -497,6 +499,11 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
       setError(step3Err);
       setStep(3);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (!acceptedLegal) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and confirm permission to store this property in our system.');
       return;
     }
 
@@ -1743,6 +1750,17 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
         )}
       </div>
 
+      {/* Legal Consent & Data Storage Notice */}
+      {(step === 3 || mode === 'edit') && (
+        <div className="mt-5">
+          <LegalConsentCheckbox
+            checked={acceptedLegal}
+            onChange={setAcceptedLegal}
+            context="property"
+          />
+        </div>
+      )}
+
       {/* Sticky Mobile Bottom Action Bar */}
       <div className="sticky bottom-0 z-20 -mx-4 mt-5 flex items-center justify-between gap-3 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-[#0E1626]/95 sm:static sm:mx-0 sm:mt-6 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
         {step > 1 ? (
@@ -1772,7 +1790,7 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
           {(step === 3 || mode === 'edit') && (
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || !acceptedLegal}
               onClick={handleSubmit}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 disabled:opacity-60"
             >

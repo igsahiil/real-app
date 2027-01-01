@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { LegalConsentCheckbox } from '@/components/legal/LegalConsentCheckbox';
 import { ShieldCheck, User, Mail, Lock, Phone, Building, FileCheck, MapPin, AlertCircle, ArrowRight } from 'lucide-react';
 
 export default function RegisterAgentPage() {
@@ -22,9 +23,14 @@ export default function RegisterAgentPage() {
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and Data Rights to apply.');
+      return;
+    }
     setError(null);
     setLoading(true);
 
@@ -197,9 +203,15 @@ export default function RegisterAgentPage() {
             />
           </div>
 
+          <LegalConsentCheckbox
+            checked={acceptedTerms}
+            onChange={setAcceptedTerms}
+            context="register"
+          />
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !acceptedTerms}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-emerald-700 disabled:opacity-50"
           >
             {loading ? 'Submitting Application...' : 'Submit Agent Application'}

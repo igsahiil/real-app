@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { LegalConsentCheckbox } from '@/components/legal/LegalConsentCheckbox';
 import { User, Mail, Lock, Phone, AlertCircle, ArrowRight } from 'lucide-react';
 
 export default function RegisterPage() {
@@ -17,9 +18,14 @@ export default function RegisterPage() {
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and Data Rights to register.');
+      return;
+    }
     setError(null);
     setLoading(true);
 
@@ -128,9 +134,15 @@ export default function RegisterPage() {
             </div>
           </div>
 
+          <LegalConsentCheckbox
+            checked={acceptedTerms}
+            onChange={setAcceptedTerms}
+            context="register"
+          />
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !acceptedTerms}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-black disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
           >
             {loading ? 'Creating Account...' : 'Sign Up'}
