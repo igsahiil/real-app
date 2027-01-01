@@ -297,6 +297,7 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
         <aside id="inquiry" className="space-y-6">
           {(() => {
             const isAdminManaged =
+              Boolean(property.hideContact) ||
               !agent ||
               property.postedByType === 'guest' ||
               property.postedByType === 'user';

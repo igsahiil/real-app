@@ -95,6 +95,7 @@ export interface Property {
   documents?: { name: string; url: string }[];
   status: PropertyStatus;
   visibility?: PropertyVisibility;
+  hideContact?: boolean;
   shareToken?: string;
   shareTokenExpiresAt?: string;
   isShareTokenActive?: boolean;

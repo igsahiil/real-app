@@ -273,33 +273,53 @@ export default async function PrivatePropertyDetailPage({ params }: PageProps) {
         <div className="space-y-6">
           {/* Agent Info Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Private Listing Advisor</h4>
-            <div className="mt-4 flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
-                {agent?.avatar ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={agent.avatar} alt={agent?.name || 'Advisor'} className="h-full w-full rounded-full object-cover" />
-                ) : (
-                  agent?.name?.charAt(0) || 'A'
-                )}
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              {property.hideContact ? 'Managed Listing' : 'Private Listing Advisor'}
+            </h4>
+            {property.hideContact ? (
+              <div className="mt-4 flex items-center gap-3.5">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950">
+                  <ShieldCheck className="h-6 w-6" />
+                </div>
+                <div>
+                  <h5 className="font-bold text-slate-900 dark:text-white">Listed via RV Group Ltd</h5>
+                  <p className="text-xs text-slate-500">Contact details are private. Use the inquiry form below.</p>
+                </div>
               </div>
-              <div>
-                <h5 className="font-bold text-slate-900 dark:text-white">{agent?.name || 'Verified Partner Advisor'}</h5>
-                <p className="text-xs text-slate-500">{agentProfile?.agencyName || 'Voryxa Elite Advisors'}</p>
-              </div>
-            </div>
+            ) : (
+              <>
+                <div className="mt-4 flex items-center gap-3.5">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
+                    {agent?.avatar ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img src={agent.avatar} alt={agent?.name || 'Advisor'} className="h-full w-full rounded-full object-cover" />
+                    ) : (
+                      agent?.name?.charAt(0) || 'A'
+                    )}
+                  </div>
+                  <div>
+                    <h5 className="font-bold text-slate-900 dark:text-white">{agent?.name || 'Verified Partner Advisor'}</h5>
+                    <p className="text-xs text-slate-500">{agentProfile?.agencyName || 'RV Group Ltd Partner Network'}</p>
+                  </div>
+                </div>
 
-            {agentProfile?.licenseNo && (
-              <div className="mt-4 flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-                <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                <span>RERA No: {agentProfile.licenseNo}</span>
-              </div>
+                {agentProfile?.licenseNo && (
+                  <div className="mt-4 flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+                    <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                    <span>RERA No: {agentProfile.licenseNo}</span>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
           {/* Lead Inquiry Form */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <InquiryForm propertyId={property._id} propertyTitle={property.title} />
+            <InquiryForm
+              propertyId={property._id}
+              propertyTitle={property.title}
+              recipientLabel={property.hideContact ? 'Admin' : 'Agent'}
+            />
           </div>
         </div>
       </div>

@@ -104,6 +104,7 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
     listingType: 'sale' as 'sale' | 'rent' | 'lease',
     category: 'residential' as 'residential' | 'commercial' | 'plot_land',
     visibility: 'public' as 'public' | 'private',
+    hideContact: false,
     propertyType: 'Apartment',
     price: 0,
     priceNegotiable: false,
@@ -181,6 +182,7 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
           listingType: p.listingType || 'sale',
           category: cat,
           visibility: p.visibility || 'public',
+          hideContact: Boolean(p.hideContact),
           propertyType: p.propertyType || 'Apartment',
           price: p.price || 0,
           priceNegotiable: Boolean(p.priceNegotiable),
@@ -1750,9 +1752,27 @@ export function PropertyFormWizard({ mode, propertyId, initialStep }: PropertyFo
         )}
       </div>
 
-      {/* Legal Consent & Data Storage Notice */}
+      {/* Privacy Toggle & Legal Consent at end of Create / Edit Property */}
       {(step === 3 || mode === 'edit') && (
-        <div className="mt-5">
+        <div className="mt-5 space-y-3">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 text-left text-xs text-slate-700 transition hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={Boolean(formData.hideContact)}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, hideContact: e.target.checked }))
+              }
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-emerald-600"
+            />
+            <span>
+              <strong className="block text-slate-900 dark:text-white">
+                Hide my name &amp; phone number on this listing
+              </strong>
+              <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
+                When enabled, your name, phone, email, and agency name are hidden from public pages, private share links, and API responses. Buyers will see the listing as managed by our team.
+              </span>
+            </span>
+          </label>
           <LegalConsentCheckbox
             checked={acceptedLegal}
             onChange={setAcceptedLegal}
