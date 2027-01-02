@@ -35,7 +35,9 @@ declare global {
   }
 }
 
-const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_ID =
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+  '63696679239-tvjp6693pl3k083nsckov4dhbu2fq6ft.apps.googleusercontent.com';
 
 export function GoogleSignInButton({
   onCredential,
