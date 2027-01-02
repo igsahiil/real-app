@@ -193,7 +193,8 @@ export function JantriBillWorkspace() {
   const [propSurvey, setPropSurvey] = useState('');
   const [docNo, setDocNo] = useState('');
   const [nondhNo, setNondhNo] = useState('');
-  const [vigat, setVigat] = useState('VECHAN');
+  const [vigat, setVigat] = useState('Conveyance/Sale');
+  const [customVigatMode, setCustomVigatMode] = useState(false);
   const [remarks, setRemarks] = useState('YES');
   const [seller, setSeller] = useState('');
   const [buyer, setBuyer] = useState('');
@@ -493,7 +494,7 @@ export function JantriBillWorkspace() {
       setBillSource(source);
       if (source === 'jantri') {
         setLeaseBill(null);
-        if (vigat === 'LEASE') setVigat('VECHAN');
+        if (vigat === 'Lease' || vigat === 'LEASE') setVigat('Conveyance/Sale');
         setActiveTab('search');
         showToast('Switched to Jantri Valuation mode');
       } else if (source === 'lease') {
@@ -523,7 +524,7 @@ export function JantriBillWorkspace() {
       const resolvedSurvey = surveyOverride || surveyQuery.trim();
       setBillSource('jantri');
       setLeaseBill(null);
-      if (vigat === 'LEASE') setVigat('VECHAN');
+      if (vigat === 'Lease' || vigat === 'LEASE') setVigat('Conveyance/Sale');
       setRateInput(String(rate));
       setMultiplier(String(multVal));
       setPropDistrict(distName);
@@ -754,7 +755,8 @@ export function JantriBillWorkspace() {
     setLeaseBill({ duty: leaseCalc.duty, reg: leaseCalc.reg, label: leaseCalc.label });
     if (lsFee !== '') setProfFee(lsFee);
     if (lsOther !== '') setOtherCharges(lsOther);
-    setVigat('LEASE');
+    setCustomVigatMode(false);
+    setVigat('Lease');
     setActiveTab('bill');
     showToast('Lease duty, registration fee & charges added to bill');
     if (typeof window !== 'undefined') {
@@ -1026,7 +1028,8 @@ export function JantriBillWorkspace() {
     setPropSurvey(b.survey === '-' ? '' : b.survey);
     setDocNo(b.docNo === '-' ? '' : b.docNo);
     setNondhNo(b.nondhNo === '-' ? '' : b.nondhNo);
-    setVigat(b.vigat || 'VECHAN');
+    setCustomVigatMode(false);
+    setVigat(b.vigat || 'Conveyance/Sale');
     setRemarks(b.remarks || 'YES');
     setSeller(b.seller === '-' ? '' : b.seller);
     setBuyer(b.buyer === '-' ? '' : b.buyer);
@@ -2152,11 +2155,11 @@ export function JantriBillWorkspace() {
         </div>
       )}
 
-      {/* TAB 3: BILL (બિલ / BILL — Firm A, Property B, Options F, Actions & Formal Bill Preview) */}
+      {/* TAB 3: BILL (બિલ / BILL — Side-by-side Form & Live Formal Bill Preview) */}
       {activeTab === 'bill' && (
-        <div className="mx-auto max-w-4xl space-y-5">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="no-print space-y-4">
-            {/* Section B: Property & Party Details */}
+            {/* Section A: Bill, Property & Party Details */}
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <button
                 type="button"
@@ -2165,14 +2168,14 @@ export function JantriBillWorkspace() {
               >
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
-                    B
+                    A
                   </span>
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Property &amp; Party Details
+                      Bill, Property &amp; Party Details
                     </h2>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      મિલકત અને પક્ષકારની વિગત
+                      બિલ, મિલકત અને પક્ષકારની વિગત
                     </p>
                   </div>
                 </div>
@@ -2204,74 +2207,125 @@ export function JantriBillWorkspace() {
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
+                      <label className={labelCls}>Bill No. (બિલ નં.)</label>
+                      <input className={inputCls} value={billNo} onChange={(e) => setBillNo(e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Bill Date (તારીખ)</label>
+                      <input
+                        type="date"
+                        className={inputCls}
+                        value={billDate}
+                        onChange={(e) => setBillDate(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Advance Received ₹ (એડવાન્સ જમા)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        className={inputCls}
+                        value={advance}
+                        onChange={(e) => setAdvance(e.target.value)}
+                        placeholder="0"
+                      />
+                    </div>
+                    <div>
                       <label className={labelCls}>District (જિલ્લો)</label>
-                      <input className={inputCls} value={propDistrict} onChange={(e) => setPropDistrict(e.target.value)} />
+                      <input className={inputCls} value={propDistrict} onChange={(e) => setPropDistrict(e.target.value)} placeholder="e.g. Mahesana (મહેસાણા)" />
                     </div>
                     <div>
                       <label className={labelCls}>Taluka (તાલુકો)</label>
-                      <input className={inputCls} value={propTaluka} onChange={(e) => setPropTaluka(e.target.value)} />
+                      <input className={inputCls} value={propTaluka} onChange={(e) => setPropTaluka(e.target.value)} placeholder="e.g. Kadi (કડી)" />
                     </div>
                     <div>
-                      <label className={labelCls}>Village / town (ગામ)</label>
-                      <input className={inputCls} value={propVillage} onChange={(e) => setPropVillage(e.target.value)} />
+                      <label className={labelCls}>Village / Town (ગામ / શહેર)</label>
+                      <input className={inputCls} value={propVillage} onChange={(e) => setPropVillage(e.target.value)} placeholder="e.g. Thol (થોળ)" />
                     </div>
                     <div>
-                      <label className={labelCls}>Survey / plot number (સર્વે નં.)</label>
-                      <input className={inputCls} value={propSurvey} onChange={(e) => setPropSurvey(e.target.value)} />
+                      <label className={labelCls}>Survey / Plot No. (સર્વે / પ્લોટ નં.)</label>
+                      <input className={inputCls} value={propSurvey} onChange={(e) => setPropSurvey(e.target.value)} placeholder="e.g. 142/1" />
                     </div>
                     <div>
-                      <label className={labelCls}>Document number (દસ્તાવેજ નં.)</label>
-                      <input className={inputCls} value={docNo} onChange={(e) => setDocNo(e.target.value)} />
+                      <label className={labelCls}>Document No. (દસ્તાવેજ નં.)</label>
+                      <input className={inputCls} value={docNo} onChange={(e) => setDocNo(e.target.value)} placeholder="e.g. 4521/2026" />
                     </div>
                     <div>
-                      <label className={labelCls}>Nondh number (નોંધ નં.)</label>
-                      <input className={inputCls} value={nondhNo} onChange={(e) => setNondhNo(e.target.value)} />
+                      <label className={labelCls}>Nondh No. (નોંધ નં.)</label>
+                      <input className={inputCls} value={nondhNo} onChange={(e) => setNondhNo(e.target.value)} placeholder="e.g. 8892" />
                     </div>
                     <div>
                       <label className={labelCls}>Vigat / Deed Type (વિગત)</label>
-                      <input className={inputCls} list="vil" value={vigat} onChange={(e) => setVigat(e.target.value)} />
-                      <datalist id="vil">
+                      <select
+                        className={inputCls}
+                        value={
+                          customVigatMode || !DEED_TYPES.some((d) => d.value !== 'OTHER' && d.value === vigat)
+                            ? 'OTHER'
+                            : vigat
+                        }
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === 'OTHER') {
+                            setCustomVigatMode(true);
+                            if (DEED_TYPES.some((d) => d.value !== 'OTHER' && d.value === vigat)) {
+                              setVigat('');
+                            }
+                          } else {
+                            setCustomVigatMode(false);
+                            setVigat(val);
+                          }
+                        }}
+                      >
                         {DEED_TYPES.map((d) => (
                           <option key={d.value} value={d.value}>
                             {d.label}
                           </option>
                         ))}
-                      </datalist>
+                      </select>
+                      {(customVigatMode || !DEED_TYPES.some((d) => d.value !== 'OTHER' && d.value === vigat)) && (
+                        <input
+                          className={`${inputCls} mt-2`}
+                          value={vigat}
+                          onChange={(e) => setVigat(e.target.value)}
+                          placeholder="Enter manual deed type (વિગત લખો)"
+                        />
+                      )}
                     </div>
                     <div>
                       <label className={labelCls}>Remarks (શેરો)</label>
                       <input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
                     </div>
                     <div>
-                      <label className={labelCls}>Seller name (વેચનાર)</label>
-                      <input className={inputCls} value={seller} onChange={(e) => setSeller(e.target.value)} />
+                      <label className={labelCls}>Seller Name (વેચનારનું નામ)</label>
+                      <input className={inputCls} value={seller} onChange={(e) => setSeller(e.target.value)} placeholder="Seller full name" />
                     </div>
                     <div>
-                      <label className={labelCls}>Buyer name (ખરીદનાર)</label>
-                      <input className={inputCls} value={buyer} onChange={(e) => setBuyer(e.target.value)} />
+                      <label className={labelCls}>Buyer Name (ખરીદનારનું નામ)</label>
+                      <input className={inputCls} value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="Buyer full name" />
                     </div>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Section A: Firm & Bill Details */}
+            {/* Firm Details (Collapsible) */}
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <button
                 type="button"
                 onClick={() => setOpenFirmSection((v) => !v)}
-                className="flex w-full items-center justify-between px-5 py-4 text-left"
+                className="flex w-full items-center justify-between px-5 py-3.5 text-left"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
-                    A
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    B
                   </span>
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Firm &amp; Bill Details (પેઢી અને બિલ)
+                      Firm Letterhead Details (પેઢીની વિગત)
                     </h2>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {firmName ? `${firmName} · ${billNo}` : 'Auto-filled from vendor profile'}
+                      {firmName || 'Auto-filled from vendor profile'}
                     </p>
                   </div>
                 </div>
@@ -2280,7 +2334,7 @@ export function JantriBillWorkspace() {
 
               {openFirmSection && (
                 <div className="grid grid-cols-1 gap-3 border-t border-slate-100 p-5 sm:grid-cols-2 dark:border-slate-800">
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className={labelCls}>Firm name (પેઢીનું નામ)</label>
                     <input
                       className={inputCls}
@@ -2304,40 +2358,19 @@ export function JantriBillWorkspace() {
                       onChange={(e) => handleFirmChange('x_mob', e.target.value)}
                     />
                   </div>
-                  <div>
-                    <label className={labelCls}>Bill no.</label>
-                    <input className={inputCls} value={billNo} onChange={(e) => setBillNo(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Bill date</label>
-                    <input
-                      type="date"
-                      className={inputCls}
-                      value={billDate}
-                      onChange={(e) => setBillDate(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Advance received ₹</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className={inputCls}
-                      value={advance}
-                      onChange={(e) => setAdvance(e.target.value)}
-                    />
-                  </div>
                 </div>
               )}
             </div>
 
             {/* Section F: Bill Options */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">
-                Bill Options (બિલ સેટિંગ્સ)
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
+                  F
+                </span>
+                <span>Bill Options (બિલ સેટિંગ્સ)</span>
               </h2>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className={labelCls}>Bill language (બિલની ભાષા)</label>
                   <select
@@ -2360,24 +2393,12 @@ export function JantriBillWorkspace() {
                     <option value="final">Final bill (ફાઇનલ બિલ)</option>
                   </select>
                 </div>
-                <div>
-                  <label className={labelCls}>Advance received ₹ (એડવાન્સ જમા)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className={inputCls}
-                    value={advance}
-                    onChange={(e) => setAdvance(e.target.value)}
-                    placeholder="0"
-                  />
-                </div>
               </div>
             </div>
           </div>
 
-          {/* Action Toolbar + Formal Bill Preview */}
-          <div className="space-y-4">
+          {/* Right Sticky Column: Action Toolbar + Live Formal Bill Preview */}
+          <div className="space-y-4 lg:sticky lg:top-24">
 
             {/* Action Toolbar */}
             <div className="no-print flex flex-wrap items-center gap-2">

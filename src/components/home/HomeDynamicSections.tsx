@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { ArrowRight, ShieldCheck, Building2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 interface PublicStats {
   totalProperties: number;
@@ -98,7 +98,6 @@ export function HomeDynamicSections() {
     },
   ];
 
-  const partners = stats?.partners || [];
 
   return (
     <>
@@ -199,84 +198,6 @@ export function HomeDynamicSections() {
               </Link>
             );
           })}
-        </div>
-      </section>
-
-      {/* VERIFIED PARTNERS & ADVISORS (Live DB Partners or Partner CTA) */}
-      <section id="builders" className="border-b border-slate-800 bg-[#0B192C] py-14 text-white">
-        <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
-                Trusted Network
-              </span>
-              <h2 className="mt-1 text-2xl font-extrabold md:text-3xl">
-                Verified Partners &amp; Property Advisors
-              </h2>
-            </div>
-            <Link
-              href="/register-agent"
-              className="text-sm font-semibold text-[#D4AF37] hover:text-amber-300"
-            >
-              Join as Verified Partner &rarr;
-            </Link>
-          </div>
-
-          {partners.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {partners.map((partner) => {
-                const initials = partner.agencyName
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((w) => w[0]?.toUpperCase() || '')
-                  .join('');
-                return (
-                  <Link
-                    key={partner.id}
-                    href="/properties"
-                    className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 transition hover:border-[#D4AF37]/50 hover:bg-slate-800"
-                  >
-                    <div className="mb-3 flex items-center gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/30 bg-[#1A7A3A] text-sm font-extrabold text-white">
-                        {initials || <Building2 className="h-5 w-5" />}
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="truncate text-base font-bold text-white">
-                          {partner.agencyName}
-                        </h3>
-                        <p className="truncate text-xs text-[#D4AF37]">
-                          {partner.agentName || 'Verified Advisor'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-slate-800 pt-3 text-xs text-slate-300">
-                      <span className="inline-flex items-center gap-1 text-emerald-400">
-                        <ShieldCheck className="h-3.5 w-3.5" /> RERA Verified
-                      </span>
-                      <span className="truncate text-slate-400">{partner.licenseNo || 'Active'}</span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-between gap-6 rounded-2xl border border-slate-800 bg-slate-900/80 p-6 sm:flex-row sm:p-8">
-              <div>
-                <h3 className="text-lg font-bold text-white">
-                  Partner with RV Group Ltd
-                </h3>
-                <p className="mt-1 text-sm text-slate-400">
-                  Are you a RERA-registered agent or developer? Register to showcase your verified listings on our platform.
-                </p>
-              </div>
-              <Link
-                href="/register-agent"
-                className="shrink-0 rounded-xl bg-[#D4AF37] px-5 py-3 text-xs font-bold text-[#0B192C] shadow transition hover:bg-[#c5a028]"
-              >
-                Apply as Verified Partner &rarr;
-              </Link>
-            </div>
-          )}
         </div>
       </section>
     </>

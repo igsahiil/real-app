@@ -161,12 +161,14 @@ export const CONST_RATES: Record<ConstType, Record<ConstZone, number>> = {
 };
 
 export const DEED_TYPES: { value: string; label: string }[] = [
-  { value: 'VECHAN', label: 'VECHAN (વેચાણ દસ્તાવેજ)' },
-  { value: 'VARSHAI', label: 'VARSHAI (વારસાઈ)' },
-  { value: 'BAKSHISH', label: 'BAKSHISH (બક્ષિસ)' },
-  { value: 'BANAKHAT', label: 'BANAKHAT (બાનાખત)' },
-  { value: 'MORTGAGE', label: 'MORTGAGE (ગીરોખત)' },
-  { value: 'LEASE', label: 'LEASE (ભાડાપટ્ટો)' },
+  { value: 'Conveyance/Sale', label: '1. મિલકત ફેરખત/વેચાણ (Conveyance/Sale)' },
+  { value: 'Mortgage', label: '2. ગીરો ખત (Mortgage)' },
+  { value: 'Gift', label: '3. બક્ષિસ (Gift)' },
+  { value: 'Lease', label: '4. ભાડા કરાર/ પટ્ટો (Lease)' },
+  { value: 'Cancellation', label: '5. રદ્દીકરણ (Cancellation)' },
+  { value: 'Partnership Deed', label: '6. ભાગીદારી ખત (Partnership Deed)' },
+  { value: 'Power Of Attorney', label: '7. કુલમુખત્યારનામું (Power Of Attorney)' },
+  { value: 'OTHER', label: 'Other (અન્ય - Manual Entry)' },
 ];
 
 const GU = 'શૂન્ય એક બે ત્રણ ચાર પાંચ છ સાત આઠ નવ દસ અગિયાર બાર તેર ચૌદ પંદર સોળ સત્તર અઢાર ઓગણીસ વીસ એકવીસ બાવીસ ત્રેવીસ ચોવીસ પચ્ચીસ છવ્વીસ સત્તાવીસ અઠ્ઠાવીસ ઓગણત્રીસ ત્રીસ એકત્રીસ બત્રીસ તેત્રીસ ચોત્રીસ પાંત્રીસ છત્રીસ સાડત્રીસ આડત્રીસ ઓગણચાલીસ ચાલીસ એકતાલીસ બેતાલીસ તેતાલીસ ચુમ્માલીસ પિસ્તાલીસ છેતાલીસ સુડતાલીસ અડતાલીસ ઓગણપચાસ પચાસ એકાવન બાવન ત્રેપન ચોપન પંચાવન છપ્પન સત્તાવન અઠ્ઠાવન ઓગણસાઠ સાઠ એકસઠ બાસઠ ત્રેસઠ ચોસઠ પાંસઠ છાસઠ સડસઠ અડસઠ અગણોસિત્તેર સિત્તેર એકોતેર બોતેર તોતેર ચુમોતેર પંચોતેર છોતેર સિત્યોતેર ઇઠ્યોતેર ઓગણાએંસી એંસી એક્યાસી બ્યાસી ત્યાસી ચોર્યાસી પંચાસી છ્યાસી સત્યાસી અઠ્યાસી નેવ્યાસી નેવું એકાણું બાણું ત્રાણું ચોરાણું પંચાણું છન્નું સત્તાણું અઠ્ઠાણું નવ્વાણું'.split(' ');
