@@ -9,6 +9,7 @@ interface AuthContextType {
   agentProfile: AgentProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<{ user: User; agentProfile?: AgentProfile | null }>;
+  loginWithGoogle: (idToken: string) => Promise<{ user: User; agentProfile?: AgentProfile | null }>;
   sendWhatsAppOtp: (phone: string) => Promise<{ exists: boolean; phone: string; devOtp?: string }>;
   verifyWhatsAppOtp: (params: {
     phone: string;
@@ -59,6 +60,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const res = await api.post('/api/v1/auth/login', { email, password });
+    if (res.data?.data) {
+      if (res.data.data.token && typeof window !== 'undefined') {
+        localStorage.setItem('auth_token', res.data.data.token);
+      }
+      setUser(res.data.data.user);
+      setAgentProfile(res.data.data.agentProfile || null);
+    }
+    return res.data.data;
+  };
+
+  const loginWithGoogle = async (idToken: string) => {
+    const res = await api.post('/api/v1/auth/google', { idToken });
     if (res.data?.data) {
       if (res.data.data.token && typeof window !== 'undefined') {
         localStorage.setItem('auth_token', res.data.data.token);
@@ -138,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         agentProfile,
         loading,
         login,
+        loginWithGoogle,
         sendWhatsAppOtp,
         verifyWhatsAppOtp,
         registerUser,

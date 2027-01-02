@@ -43,6 +43,10 @@ import {
   LANG,
   LandMode,
   MULT,
+  NA_LAND_USES,
+  NA_RATE_TABLE,
+  NaAreaType,
+  NaLandUse,
   MULTIPLIERS,
   ROAD,
   TGU,
@@ -193,8 +197,20 @@ export function JantriBillWorkspace() {
   const [propSurvey, setPropSurvey] = useState('');
   const [docNo, setDocNo] = useState('');
   const [nondhNo, setNondhNo] = useState('');
-  const [vigat, setVigat] = useState('Conveyance/Sale');
+  const [vigat, setVigat] = useState('મિલ્કત ફેરખત/વેચાણ (Conveyance/Sale)');
   const [customVigatMode, setCustomVigatMode] = useState(false);
+  const [printFields, setPrintFields] = useState({
+    district: true,
+    taluka: true,
+    village: true,
+    survey: true,
+    docNo: true,
+    nondhNo: true,
+    vigat: true,
+    remarks: true,
+    seller: true,
+    buyer: true,
+  });
   const [remarks, setRemarks] = useState('YES');
   const [seller, setSeller] = useState('');
   const [buyer, setBuyer] = useState('');
@@ -243,17 +259,94 @@ export function JantriBillWorkspace() {
   const [lsFee, setLsFee] = useState('');
   const [lsOther, setLsOther] = useState('');
 
-  // NA Order Duty & Taxes state
-  const [naType, setNaType] = useState<'gramya' | 'nagar' | 'auda'>('gramya');
+  // NA Order Duty & Taxes state (v54: Area Type × Land Use matrix)
+  const [naType, setNaType] = useState<NaAreaType>('gramya');
+  const [naLand, setNaLand] = useState<NaLandUse>('0');
   const [naArea, setNaArea] = useState('');
-  const [naConv, setNaConv] = useState('8');
-  const [naSpl, setNaSpl] = useState('0.15');
-  const [naLocal, setNaLocal] = useState('0.11');
-  const [naEdu, setNaEdu] = useState('0.11');
+  const [naConv, setNaConv] = useState('2');
+  const [naSpl, setNaSpl] = useState('0.1');
+  const [naLocal, setNaLocal] = useState('0.05');
+  const [naEdu, setNaEdu] = useState('0.03');
   const [naMeas, setNaMeas] = useState('1800');
   const [naArr, setNaArr] = useState('0');
   const [prJantri, setPrJantri] = useState('');
   const [prPct, setPrPct] = useState('40');
+  const [naRatesMap, setNaRatesMap] = useState<Record<string, [string, string, string, string, string]>>(() => {
+    const map: Record<string, [string, string, string, string, string]> = {};
+    (Object.keys(NA_RATE_TABLE) as NaAreaType[]).forEach((t) => {
+      NA_RATE_TABLE[t].forEach((r, i) => {
+        map[`${t}${i}`] = [String(r[0]), String(r[1]), String(r[2]), String(r[3]), '1800'];
+      });
+    });
+    return map;
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('naRates2');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setNaRatesMap((prev) => {
+          const next = { ...prev, ...parsed };
+          const cur = next[`${naType}${naLand}`];
+          if (cur) {
+            setNaConv(cur[0]);
+            setNaSpl(cur[1]);
+            setNaLocal(cur[2]);
+            setNaEdu(cur[3]);
+            setNaMeas(cur[4]);
+          }
+          return next;
+        });
+      }
+    } catch {
+      // ignore storage errors
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const applyNaRatePreset = useCallback(
+    (nextType: NaAreaType, nextLand: NaLandUse) => {
+      const key = `${nextType}${nextLand}`;
+      const preset = naRatesMap[key] || [
+        ...NA_RATE_TABLE[nextType][Number(nextLand)].map(String),
+        '1800',
+      ];
+      setNaType(nextType);
+      setNaLand(nextLand);
+      setNaConv(preset[0]);
+      setNaSpl(preset[1]);
+      setNaLocal(preset[2]);
+      setNaEdu(preset[3]);
+      setNaMeas(preset[4]);
+    },
+    [naRatesMap]
+  );
+
+  const updateNaRate = useCallback(
+    (index: 0 | 1 | 2 | 3 | 4, value: string) => {
+      if (index === 0) setNaConv(value);
+      if (index === 1) setNaSpl(value);
+      if (index === 2) setNaLocal(value);
+      if (index === 3) setNaEdu(value);
+      if (index === 4) setNaMeas(value);
+      const key = `${naType}${naLand}`;
+      setNaRatesMap((prev) => {
+        const cur: [string, string, string, string, string] = prev[key]
+          ? ([...prev[key]] as [string, string, string, string, string])
+          : [naConv, naSpl, naLocal, naEdu, naMeas];
+        cur[index] = value;
+        const next = { ...prev, [key]: cur };
+        try {
+          localStorage.setItem('naRates2', JSON.stringify(next));
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+    },
+    [naType, naLand, naConv, naSpl, naLocal, naEdu, naMeas]
+  );
 
   // Mortgage / Loan state
   const [loanAmt, setLoanAmt] = useState('');
@@ -494,7 +587,7 @@ export function JantriBillWorkspace() {
       setBillSource(source);
       if (source === 'jantri') {
         setLeaseBill(null);
-        if (vigat === 'Lease' || vigat === 'LEASE') setVigat('Conveyance/Sale');
+        if (vigat === 'ભાડા કરાર/પટ્ટો (Lease)' || vigat === 'Lease' || vigat === 'LEASE') setVigat('મિલ્કત ફેરખત/વેચાણ (Conveyance/Sale)');
         setActiveTab('search');
         showToast('Switched to Jantri Valuation mode');
       } else if (source === 'lease') {
@@ -524,7 +617,7 @@ export function JantriBillWorkspace() {
       const resolvedSurvey = surveyOverride || surveyQuery.trim();
       setBillSource('jantri');
       setLeaseBill(null);
-      if (vigat === 'Lease' || vigat === 'LEASE') setVigat('Conveyance/Sale');
+      if (vigat === 'ભાડા કરાર/પટ્ટો (Lease)' || vigat === 'Lease' || vigat === 'LEASE') setVigat('મિલ્કત ફેરખત/વેચાણ (Conveyance/Sale)');
       setRateInput(String(rate));
       setMultiplier(String(multVal));
       setPropDistrict(distName);
@@ -756,7 +849,7 @@ export function JantriBillWorkspace() {
     if (lsFee !== '') setProfFee(lsFee);
     if (lsOther !== '') setOtherCharges(lsOther);
     setCustomVigatMode(false);
-    setVigat('Lease');
+    setVigat('ભાડા કરાર/પટ્ટો (Lease)');
     setActiveTab('bill');
     showToast('Lease duty, registration fee & charges added to bill');
     if (typeof window !== 'undefined') {
@@ -952,8 +1045,23 @@ export function JantriBillWorkspace() {
     }
   };
 
+  const requireBill = () => {
+    if (!billNo.trim()) {
+      showToast('બિલ નં. / Bill No. ફરજિયાત છે (required)');
+      document.getElementById('bill-no-input')?.focus();
+      return false;
+    }
+    if (!billDate.trim()) {
+      showToast('બિલ તારીખ / Bill Date ફરજિયાત છે (required)');
+      document.getElementById('bill-date-input')?.focus();
+      return false;
+    }
+    return true;
+  };
+
   const handleSaveBillToRegister = () => {
-    const cleanNo = billNo.trim() || `TB-${new Date().getFullYear()}-${String(savedBills.length + 1).padStart(3, '0')}`;
+    if (!requireBill()) return;
+    const cleanNo = billNo.trim();
     const record: SavedBillRecord = {
       billNo: cleanNo,
       billDate,
@@ -969,7 +1077,7 @@ export function JantriBillWorkspace() {
       survey: propSurvey.trim() || '-',
       docNo: docNo.trim() || '-',
       nondhNo: nondhNo.trim() || '-',
-      vigat: vigat.trim() || 'VECHAN',
+      vigat: vigat.trim() || 'મિલ્કત ફેરખત/વેચાણ (Conveyance/Sale)',
       remarks: remarks.trim() || 'YES',
       seller: seller.trim() || '-',
       buyer: buyer.trim() || '-',
@@ -1029,7 +1137,7 @@ export function JantriBillWorkspace() {
     setDocNo(b.docNo === '-' ? '' : b.docNo);
     setNondhNo(b.nondhNo === '-' ? '' : b.nondhNo);
     setCustomVigatMode(false);
-    setVigat(b.vigat || 'Conveyance/Sale');
+    setVigat(b.vigat || 'મિલ્કત ફેરખત/વેચાણ (Conveyance/Sale)');
     setRemarks(b.remarks || 'YES');
     setSeller(b.seller === '-' ? '' : b.seller);
     setBuyer(b.buyer === '-' ? '' : b.buyer);
@@ -1071,6 +1179,7 @@ export function JantriBillWorkspace() {
   };
 
   const handleShareWhatsApp = () => {
+    if (!requireBill()) return;
     const msg = [
       `*${firmName.trim() || calcResult.L.firm}*`,
       `📄 *${calcResult.kind}* | No: ${billNo || '-'} | Date: ${calcResult.formattedDate || '-'}`,
@@ -1180,13 +1289,15 @@ export function JantriBillWorkspace() {
               Choose one source (Jantri OR Lease) to calculate valuation and generate the Deed Bill
             </p>
           </div>
+        </div>
 
-          {/* Section Selector Dropdown (matches v34) */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {/* Section Selector Dropdown */}
           <select
             aria-label="Section"
             value={billSource}
             onChange={(e) => handleSelectBillSource(e.target.value as 'jantri' | 'lease' | 'na' | 'loan')}
-            className="w-full shrink-0 rounded-xl border-2 border-emerald-600 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm outline-none transition focus:ring-2 focus:ring-emerald-500/40 sm:w-auto sm:min-w-[260px] sm:text-base"
+            className="w-full shrink-0 rounded-xl border-2 border-emerald-600 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 shadow-sm outline-none transition focus:ring-2 focus:ring-emerald-500/40 sm:w-auto sm:min-w-[200px]"
           >
             <option value="" hidden>
               વિભાગ પસંદ કરો
@@ -1204,9 +1315,8 @@ export function JantriBillWorkspace() {
               Mortgage / Loan (ગીરોખત)
             </option>
           </select>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-800/80 p-1.5">
+          <div className="flex flex-1 flex-wrap items-center gap-1.5 rounded-xl bg-slate-800/80 p-1.5">
           {billSource === 'jantri' && (
             <>
               <button
@@ -1306,6 +1416,7 @@ export function JantriBillWorkspace() {
               {savedBills.length}
             </span>
           </button>
+          </div>
         </div>
       </div>
 
@@ -2207,12 +2318,17 @@ export function JantriBillWorkspace() {
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className={labelCls}>Bill No. (બિલ નં.)</label>
-                      <input className={inputCls} value={billNo} onChange={(e) => setBillNo(e.target.value)} />
+                      <label className={labelCls}>
+                        Bill No. (બિલ નં.) <span className="text-red-600">*</span>
+                      </label>
+                      <input id="bill-no-input" className={inputCls} value={billNo} onChange={(e) => setBillNo(e.target.value)} />
                     </div>
                     <div>
-                      <label className={labelCls}>Bill Date (તારીખ)</label>
+                      <label className={labelCls}>
+                        Bill Date (તારીખ) <span className="text-red-600">*</span>
+                      </label>
                       <input
+                        id="bill-date-input"
                         type="date"
                         className={inputCls}
                         value={billDate}
@@ -2232,31 +2348,94 @@ export function JantriBillWorkspace() {
                       />
                     </div>
                     <div>
-                      <label className={labelCls}>District (જિલ્લો)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.district}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, district: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>District (જિલ્લો)</span>
+                      </label>
                       <input className={inputCls} value={propDistrict} onChange={(e) => setPropDistrict(e.target.value)} placeholder="e.g. Mahesana (મહેસાણા)" />
                     </div>
                     <div>
-                      <label className={labelCls}>Taluka (તાલુકો)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.taluka}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, taluka: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>Taluka (તાલુકો)</span>
+                      </label>
                       <input className={inputCls} value={propTaluka} onChange={(e) => setPropTaluka(e.target.value)} placeholder="e.g. Kadi (કડી)" />
                     </div>
                     <div>
-                      <label className={labelCls}>Village / Town (ગામ / શહેર)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.village}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, village: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>Village / Town (ગામ / શહેર)</span>
+                      </label>
                       <input className={inputCls} value={propVillage} onChange={(e) => setPropVillage(e.target.value)} placeholder="e.g. Thol (થોળ)" />
                     </div>
                     <div>
-                      <label className={labelCls}>Survey / Plot No. (સર્વે / પ્લોટ નં.)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.survey}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, survey: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>Survey / Plot No. (સર્વે / પ્લોટ નં.)</span>
+                      </label>
                       <input className={inputCls} value={propSurvey} onChange={(e) => setPropSurvey(e.target.value)} placeholder="e.g. 142/1" />
                     </div>
                     <div>
-                      <label className={labelCls}>Document No. (દસ્તાવેજ નં.)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.docNo}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, docNo: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>Document No. (દસ્તાવેજ નં.)</span>
+                      </label>
                       <input className={inputCls} value={docNo} onChange={(e) => setDocNo(e.target.value)} placeholder="e.g. 4521/2026" />
                     </div>
                     <div>
-                      <label className={labelCls}>Nondh No. (નોંધ નં.)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.nondhNo}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, nondhNo: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>Nondh No. (નોંધ નં.)</span>
+                      </label>
                       <input className={inputCls} value={nondhNo} onChange={(e) => setNondhNo(e.target.value)} placeholder="e.g. 8892" />
                     </div>
                     <div>
-                      <label className={labelCls}>Vigat / Deed Type (વિગત)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.vigat}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, vigat: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>Vigat / Deed Type (વિગત)</span>
+                      </label>
                       <select
                         className={inputCls}
                         value={
@@ -2288,20 +2467,47 @@ export function JantriBillWorkspace() {
                           className={`${inputCls} mt-2`}
                           value={vigat}
                           onChange={(e) => setVigat(e.target.value)}
-                          placeholder="Enter manual deed type (વિગત લખો)"
+                          placeholder="દસ્તાવેજનો પ્રકાર લખો / Type deed name"
                         />
                       )}
                     </div>
                     <div>
-                      <label className={labelCls}>Remarks (શેરો)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.remarks}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, remarks: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>Remarks (શેરો)</span>
+                      </label>
                       <input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
                     </div>
                     <div>
-                      <label className={labelCls}>Seller Name (વેચનારનું નામ)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.seller}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, seller: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>લખી આપનાર (Seller Name)</span>
+                      </label>
                       <input className={inputCls} value={seller} onChange={(e) => setSeller(e.target.value)} placeholder="Seller full name" />
                     </div>
                     <div>
-                      <label className={labelCls}>Buyer Name (ખરીદનારનું નામ)</label>
+                      <label className={`${labelCls} flex items-center gap-1.5`}>
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                          checked={printFields.buyer}
+                          onChange={(e) => setPrintFields((p) => ({ ...p, buyer: e.target.checked }))}
+                          title="બિલમાં છાપો / Print on bill"
+                        />
+                        <span>લખી લેનાર (Buyer Name)</span>
+                      </label>
                       <input className={inputCls} value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="Buyer full name" />
                     </div>
                   </div>
@@ -2423,7 +2629,9 @@ export function JantriBillWorkspace() {
               <button
                 type="button"
                 disabled={!calcResult.hasBill}
-                onClick={() => window.print()}
+                onClick={() => {
+                  if (requireBill()) window.print();
+                }}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
               >
                 <Printer className="h-3.5 w-3.5" />
@@ -2470,7 +2678,9 @@ export function JantriBillWorkspace() {
                     <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => window.print()}
+                        onClick={() => {
+                          if (requireBill()) window.print();
+                        }}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500"
                       >
                         <Printer className="h-3.5 w-3.5" />
@@ -2528,47 +2738,71 @@ export function JantriBillWorkspace() {
                 {/* Party & Property Grid */}
                 <div className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-2">
                   <div className="space-y-1">
-                    <p>
-                      <span className="text-slate-500">
-                        {billLang === 'gu' ? 'ખરીદનાર (પક્ષકાર):' : 'Buyer / Client:'}
-                      </span>{' '}
-                      <strong className="text-slate-900">{buyer.trim() || '-'}</strong>
-                    </p>
-                    <p>
-                      <span className="text-slate-500">{calcResult.L.seller}:</span>{' '}
-                      <strong className="text-slate-900">{seller.trim() || '-'}</strong>
-                    </p>
-                    <p>
-                      <span className="text-slate-500">
-                        {billLang === 'gu' ? 'દસ્તાવેજ પ્રકાર:' : 'Deed Type (Vigat):'}
-                      </span>{' '}
-                      <strong>
-                        {vigat.trim() || 'VECHAN'}
-                        {remarks.trim() ? ` (${remarks.trim()})` : ''}
-                      </strong>
-                    </p>
+                    {printFields.buyer && (
+                      <p>
+                        <span className="text-slate-500">
+                          {billLang === 'gu' ? 'લખી લેનાર:' : 'Buyer / Client:'}
+                        </span>{' '}
+                        <strong className="text-slate-900">{buyer.trim() || '-'}</strong>
+                      </p>
+                    )}
+                    {printFields.seller && (
+                      <p>
+                        <span className="text-slate-500">{calcResult.L.seller}:</span>{' '}
+                        <strong className="text-slate-900">{seller.trim() || '-'}</strong>
+                      </p>
+                    )}
+                    {(printFields.vigat || printFields.remarks) && (
+                      <p>
+                        <span className="text-slate-500">
+                          {billLang === 'gu' ? 'દસ્તાવેજ પ્રકાર:' : 'Deed Type (Vigat):'}
+                        </span>{' '}
+                        {printFields.vigat && (
+                          <strong>{vigat.trim() || 'મિલ્કત ફેરખત/વેચાણ (Conveyance/Sale)'}</strong>
+                        )}
+                        {printFields.remarks && remarks.trim() ? ` (${remarks.trim()})` : ''}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1">
-                    <p>
-                      <span className="text-slate-500">
-                        {billLang === 'gu' ? 'મિલકતની વિગત:' : 'Property Location:'}
-                      </span>{' '}
-                      <strong className="text-slate-900">
-                        {[propVillage.trim(), propTaluka.trim(), propDistrict.trim()].filter(Boolean).join(', ') || '-'}
-                      </strong>
-                    </p>
-                    <p>
-                      <span className="text-slate-500">{calcResult.L.sn}:</span>{' '}
-                      <strong>{propSurvey.trim() || '-'}</strong>
-                    </p>
-                    <p>
-                      <span className="text-slate-500">
-                        {billLang === 'gu' ? 'દસ્તાવેજ / નોંધ નં.:' : 'Doc / Nondh No.:'}
-                      </span>{' '}
-                      <strong>
-                        {docNo.trim() || '-'} / {nondhNo.trim() || '-'}
-                      </strong>
-                    </p>
+                    {(printFields.village || printFields.taluka || printFields.district) && (
+                      <p>
+                        <span className="text-slate-500">
+                          {billLang === 'gu' ? 'મિલકતની વિગત:' : 'Property Location:'}
+                        </span>{' '}
+                        <strong className="text-slate-900">
+                          {[
+                            printFields.village ? propVillage.trim() : '',
+                            printFields.taluka ? propTaluka.trim() : '',
+                            printFields.district ? propDistrict.trim() : '',
+                          ]
+                            .filter(Boolean)
+                            .join(', ') || '-'}
+                        </strong>
+                      </p>
+                    )}
+                    {printFields.survey && (
+                      <p>
+                        <span className="text-slate-500">{calcResult.L.sn}:</span>{' '}
+                        <strong>{propSurvey.trim() || '-'}</strong>
+                      </p>
+                    )}
+                    {printFields.docNo && (
+                      <p>
+                        <span className="text-slate-500">
+                          {billLang === 'gu' ? 'દસ્તાવેજ નં.:' : 'Document No.:'}
+                        </span>{' '}
+                        <strong>{docNo.trim() || '-'}</strong>
+                      </p>
+                    )}
+                    {printFields.nondhNo && (
+                      <p>
+                        <span className="text-slate-500">
+                          {billLang === 'gu' ? 'નોંધ નં.:' : 'Nondh No.:'}
+                        </span>{' '}
+                        <strong>{nondhNo.trim() || '-'}</strong>
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -2843,15 +3077,26 @@ export function JantriBillWorkspace() {
                 <select
                   className={inputCls}
                   value={naType}
-                  onChange={(e) => setNaType(e.target.value as 'gramya' | 'nagar' | 'auda')}
+                  onChange={(e) => applyNaRatePreset(e.target.value as NaAreaType, naLand)}
                 >
-                  <option value="gramya">Gramya (ગ્રામ્ય)</option>
-                  <option value="nagar">Nagarpalika (નગરપાલિકા)</option>
-                  <option value="auda">AUDA (ઔડા)</option>
+                  <option value="gramya">ગ્રામ્ય અને નગરપાલિકા B, C, D / Rural &amp; B,C,D-Class</option>
+                  <option value="nagar">નગરપાલિકા A / Nagarpalika A-Class</option>
+                  <option value="auda">ઔડા ગામ / AUDA Village</option>
                 </select>
-                <p className="mt-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                  All three types start with the same rates. Check and enter the correct rates.
-                </p>
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label className={labelCls}>Land Use (જમીનનો હેતુ)</label>
+                <select
+                  className={inputCls}
+                  value={naLand}
+                  onChange={(e) => applyNaRatePreset(naType, e.target.value as NaLandUse)}
+                >
+                  {NA_LAND_USES.map((lu) => (
+                    <option key={lu.value} value={lu.value}>
+                      {lu.label}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className={labelCls}>Area (ક્ષેત્રફળ, ચો.મી.)</label>
@@ -2859,23 +3104,23 @@ export function JantriBillWorkspace() {
               </div>
               <div>
                 <label className={labelCls}>Conversion Tax Rate (₹/sq.m)</label>
-                <input type="number" min="0" step="any" className={inputCls} value={naConv} onChange={(e) => setNaConv(e.target.value)} />
+                <input type="number" min="0" step="any" className={inputCls} value={naConv} onChange={(e) => updateNaRate(0, e.target.value)} />
               </div>
               <div>
                 <label className={labelCls}>Special Cess (વિશેષ ધારો દર)</label>
-                <input type="number" min="0" step="any" className={inputCls} value={naSpl} onChange={(e) => setNaSpl(e.target.value)} />
+                <input type="number" min="0" step="any" className={inputCls} value={naSpl} onChange={(e) => updateNaRate(1, e.target.value)} />
               </div>
               <div>
                 <label className={labelCls}>Local Fund (લોકલ ફંડ દર)</label>
-                <input type="number" min="0" step="any" className={inputCls} value={naLocal} onChange={(e) => setNaLocal(e.target.value)} />
+                <input type="number" min="0" step="any" className={inputCls} value={naLocal} onChange={(e) => updateNaRate(2, e.target.value)} />
               </div>
               <div>
                 <label className={labelCls}>Education Cess (શિક્ષણ ઉપકર દર)</label>
-                <input type="number" min="0" step="any" className={inputCls} value={naEdu} onChange={(e) => setNaEdu(e.target.value)} />
+                <input type="number" min="0" step="any" className={inputCls} value={naEdu} onChange={(e) => updateNaRate(3, e.target.value)} />
               </div>
               <div>
                 <label className={labelCls}>Measurement Fee (માપણી ફી ₹)</label>
-                <input type="number" min="0" step="any" className={inputCls} value={naMeas} onChange={(e) => setNaMeas(e.target.value)} />
+                <input type="number" min="0" step="any" className={inputCls} value={naMeas} onChange={(e) => updateNaRate(4, e.target.value)} />
               </div>
               <div>
                 <label className={labelCls}>Pending Stamp Duty (₹)</label>
@@ -2939,7 +3184,8 @@ export function JantriBillWorkspace() {
                 Live NA Duty Summary
               </span>
               <span className="rounded-full bg-emerald-900/90 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
-                {naType === 'auda' ? 'AUDA' : naType === 'nagar' ? 'Nagarpalika' : 'Gramya'}
+                {naType === 'auda' ? 'AUDA' : naType === 'nagar' ? 'Nagarpalika A' : 'Rural/BCD'} &bull;{' '}
+                {NA_LAND_USES.find((lu) => lu.value === naLand)?.label.split('/')[1]?.trim() || 'Residential'}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2.5 text-xs">

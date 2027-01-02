@@ -123,7 +123,6 @@ export default function UserInquiriesPage() {
                 <div className="mt-4 flex items-center gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800">
                   <Building className="h-3.5 w-3.5 text-indigo-500" />
                   <span>Agent: <strong>{inq.agentId.name}</strong></span>
-                  {inq.agentId.phone && <span>&bull; {inq.agentId.phone}</span>}
                 </div>
               )}
             </div>

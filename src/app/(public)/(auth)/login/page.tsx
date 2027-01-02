@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { LegalConsentCheckbox } from '@/components/legal/LegalConsentCheckbox';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import {
   Lock,
   Mail,
@@ -18,7 +19,7 @@ import {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, sendWhatsAppOtp, verifyWhatsAppOtp } = useAuth();
+  const { login, loginWithGoogle, sendWhatsAppOtp, verifyWhatsAppOtp } = useAuth();
 
   const [mode, setMode] = useState<'whatsapp' | 'email'>('whatsapp');
 
@@ -61,6 +62,27 @@ export default function LoginPage() {
       router.push(safeRedirect || '/agent/properties');
     } else {
       router.push(safeRedirect || '/');
+    }
+  };
+
+  const handleGoogleCredential = async (idToken: string) => {
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and Cookie Policy to continue.');
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      const data = await loginWithGoogle(idToken);
+      redirectAfterAuth(data.user.role);
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: string }).message)
+          : 'Google sign-in failed. Please try again.';
+      setError(msg);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -378,6 +400,24 @@ export default function LoginPage() {
             </button>
           </form>
         )}
+
+        <div className="space-y-3 pt-1">
+          <div className="relative flex items-center">
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
+            <span className="mx-3 shrink-0 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              Or continue with
+            </span>
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
+          </div>
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            disabled={loading || !acceptedTerms}
+            onDisabledClick={() =>
+              setError('Please accept the Terms & Conditions, Privacy Policy, and Cookie Policy to continue.')
+            }
+            text="continue_with"
+          />
+        </div>
 
         <div className="flex flex-col gap-2 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-slate-800">
           <p>

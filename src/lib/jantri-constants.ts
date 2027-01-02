@@ -160,15 +160,55 @@ export const CONST_RATES: Record<ConstType, Record<ConstZone, number>> = {
   indsheet: { urban: 12750, rural: 12300 },
 };
 
+export type NaAreaType = 'gramya' | 'nagar' | 'auda';
+export type NaLandUse = '0' | '1' | '2' | '3';
+
+export const NA_LAND_USES: { value: NaLandUse; label: string }[] = [
+  { value: '0', label: 'રહેણાંક / Residential' },
+  { value: '1', label: 'ઔદ્યોગિક / Industrial' },
+  { value: '2', label: 'વાણિજ્ય / Commercial' },
+  { value: '3', label: 'બહુહેતુક / Multi-Purpose' },
+];
+
+// Rates from Land_Area_1_Calculation.xlsx: [conv, spl, local, edu] for res, ind, com, multi
+export const NA_RATE_TABLE: Record<NaAreaType, [number, number, number, number][]> = {
+  gramya: [
+    [2, 0.1, 0.05, 0.03],
+    [6, 0.1, 0.05, 0.03],
+    [8, 0.15, 0.08, 0.04],
+    [8, 0.15, 0.08, 0.04],
+  ],
+  nagar: [
+    [10, 0.3, 0.15, 0.08],
+    [30, 0.45, 0.27, 0.14],
+    [40, 0.65, 0.33, 0.17],
+    [40, 0.65, 0.33, 0.17],
+  ],
+  auda: [
+    [2, 0.3, 0.15, 0.08],
+    [6, 0.45, 0.27, 0.14],
+    [8, 0.65, 0.33, 0.17],
+    [8, 0.65, 0.33, 0.17],
+  ],
+};
+
 export const DEED_TYPES: { value: string; label: string }[] = [
-  { value: 'Conveyance/Sale', label: '1. મિલકત ફેરખત/વેચાણ (Conveyance/Sale)' },
-  { value: 'Mortgage', label: '2. ગીરો ખત (Mortgage)' },
-  { value: 'Gift', label: '3. બક્ષિસ (Gift)' },
-  { value: 'Lease', label: '4. ભાડા કરાર/ પટ્ટો (Lease)' },
-  { value: 'Cancellation', label: '5. રદ્દીકરણ (Cancellation)' },
-  { value: 'Partnership Deed', label: '6. ભાગીદારી ખત (Partnership Deed)' },
-  { value: 'Power Of Attorney', label: '7. કુલમુખત્યારનામું (Power Of Attorney)' },
-  { value: 'OTHER', label: 'Other (અન્ય - Manual Entry)' },
+  { value: 'મિલ્કત ફેરખત/વેચાણ (Conveyance/Sale)', label: '૧. મિલ્કત ફેરખત/વેચાણ (Conveyance/Sale)' },
+  { value: 'ગીરો ખત (Mortgage)', label: '૨. ગીરો ખત (Mortgage)' },
+  { value: 'બક્ષિસ (Gift)', label: '૩. બક્ષિસ (Gift)' },
+  { value: 'ભાડા કરાર/પટ્ટો (Lease)', label: '૪. ભાડા કરાર/પટ્ટો (Lease)' },
+  { value: 'રદ્દીકરણ (Cancellation)', label: '૫. રદ્દીકરણ (Cancellation)' },
+  { value: 'ભાગીદારી ખત (Partnership Deed)', label: '૬. ભાગીદારી ખત (Partnership Deed)' },
+  { value: 'કુલમુખત્યારનામું (Power Of Attorney)', label: '૭. કુલમુખત્યારનામું (Power Of Attorney)' },
+  { value: 'કરાર (Agreement)', label: '૧૦. કરાર (Agreement)' },
+  { value: 'બોન્ડ (Bond)', label: '૧૧. બોન્ડ (Bond)' },
+  { value: 'ફારગતી (Release / Hakk Kami)', label: '૧૨. ફારગતી (Release / Hakk Kami)' },
+  { value: 'છૂટાછેડા (Divorce)', label: '૧૪. છૂટાછેડા (Divorce)' },
+  { value: 'વસીયત (Will)', label: '૧૫. વસીયત (Will)' },
+  { value: 'વહેંચણી (Partition)', label: '૧૬. વહેંચણી (Partition)' },
+  { value: 'વારસાઈ (Varsai)', label: 'વારસાઈ (Varsai)' },
+  { value: 'બાનાખત (Banakhat)', label: 'બાનાખત (Banakhat)' },
+  { value: 'OTHER', label: 'અન્ય (Other - Manual Entry)' },
 ];
 
 const GU = 'શૂન્ય એક બે ત્રણ ચાર પાંચ છ સાત આઠ નવ દસ અગિયાર બાર તેર ચૌદ પંદર સોળ સત્તર અઢાર ઓગણીસ વીસ એકવીસ બાવીસ ત્રેવીસ ચોવીસ પચ્ચીસ છવ્વીસ સત્તાવીસ અઠ્ઠાવીસ ઓગણત્રીસ ત્રીસ એકત્રીસ બત્રીસ તેત્રીસ ચોત્રીસ પાંત્રીસ છત્રીસ સાડત્રીસ આડત્રીસ ઓગણચાલીસ ચાલીસ એકતાલીસ બેતાલીસ તેતાલીસ ચુમ્માલીસ પિસ્તાલીસ છેતાલીસ સુડતાલીસ અડતાલીસ ઓગણપચાસ પચાસ એકાવન બાવન ત્રેપન ચોપન પંચાવન છપ્પન સત્તાવન અઠ્ઠાવન ઓગણસાઠ સાઠ એકસઠ બાસઠ ત્રેસઠ ચોસઠ પાંસઠ છાસઠ સડસઠ અડસઠ અગણોસિત્તેર સિત્તેર એકોતેર બોતેર તોતેર ચુમોતેર પંચોતેર છોતેર સિત્યોતેર ઇઠ્યોતેર ઓગણાએંસી એંસી એક્યાસી બ્યાસી ત્યાસી ચોર્યાસી પંચાસી છ્યાસી સત્યાસી અઠ્યાસી નેવ્યાસી નેવું એકાણું બાણું ત્રાણું ચોરાણું પંચાણું છન્નું સત્તાણું અઠ્ઠાણું નવ્વાણું'.split(' ');
@@ -232,12 +272,12 @@ export const LANG = {
     firm: 'પેઢીનું નામ',
     addr: 'ઓફિસનું સરનામું',
     mob: 'મોબાઇલ',
-    temp: 'હંગામી બિલ (અંદાજ)',
-    final: 'ફાઇનલ બિલ',
+    temp: 'ખર્ચનું હંગામી બિલ',
+    final: 'ખર્ચનું ફાઇનલ બિલ',
     no: 'બિલ નં.',
     date: 'તારીખ',
-    to: 'પ્રતિ (ખરીદનાર)',
-    seller: 'વેચનાર',
+    to: 'લખી લેનાર',
+    seller: 'લખી આપનાર',
     subject: 'વિષય: વેચાણ દસ્તાવેજ',
     sn: 'સર્વે / પ્લોટ નં.',
     vg: 'ગામ / શહેર',

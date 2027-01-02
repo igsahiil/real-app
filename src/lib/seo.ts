@@ -9,7 +9,7 @@ export const SITE_CONFIG = {
     'Discover verified residential apartments, luxury villas, commercial offices, NA plots, and agricultural land across Ahmedabad, Gandhinagar, Mehsana, Kadi, Surat, Vadodara, and Rajkot with RV Group Ltd.',
   ogImage: '/logo-light.png',
   email: 'rvgroupltd01@gmail.com',
-  phone: '+917211111553',
+  phone: '',
   locale: 'en_IN',
   keywords: [
     'Gujarat real estate',
@@ -42,7 +42,6 @@ export function buildOrganizationJsonLd() {
     image: absoluteUrl(SITE_CONFIG.ogImage),
     description: SITE_CONFIG.description,
     email: SITE_CONFIG.email,
-    telephone: SITE_CONFIG.phone,
     openingHoursSpecification: [
       {
         '@type': 'OpeningHoursSpecification',
@@ -53,7 +52,6 @@ export function buildOrganizationJsonLd() {
     ],
     contactPoint: {
       '@type': 'ContactPoint',
-      telephone: SITE_CONFIG.phone,
       email: SITE_CONFIG.email,
       contactType: 'customer service',
       areaServed: 'IN',

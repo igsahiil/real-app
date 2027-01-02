@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { LegalConsentCheckbox } from '@/components/legal/LegalConsentCheckbox';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { User, Mail, Lock, Phone, AlertCircle, ArrowRight } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { registerUser } = useAuth();
+  const { registerUser, loginWithGoogle } = useAuth();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -19,6 +20,27 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+
+  const handleGoogleCredential = async (idToken: string) => {
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and Data Rights to register.');
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      await loginWithGoogle(idToken);
+      router.push('/');
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: string }).message)
+          : 'Google sign-in failed.';
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,6 +171,24 @@ export default function RegisterPage() {
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
+
+        <div className="space-y-3 pt-1">
+          <div className="relative flex items-center">
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
+            <span className="mx-3 shrink-0 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              Or sign up with
+            </span>
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
+          </div>
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            disabled={loading || !acceptedTerms}
+            onDisabledClick={() =>
+              setError('Please accept the Terms & Conditions, Privacy Policy, and Data Rights to register.')
+            }
+            text="signup_with"
+          />
+        </div>
 
         <p className="border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-slate-800">
           Already have an account?{' '}

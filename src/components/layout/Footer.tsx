@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { CookieSettingsButton } from '@/components/legal/CookieSettingsButton';
-import { Mail, Phone, MapPin } from 'lucide-react';
+import { Mail, MapPin } from 'lucide-react';
 
 export function Footer() {
   return (
@@ -103,15 +103,6 @@ export function Footer() {
                   className="transition hover:text-emerald-400"
                 >
                   rvgroupltd01@gmail.com
-                </a>
-              </li>
-              <li className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-[#D4AF37]" />
-                <a
-                  href="tel:+917211111553"
-                  className="transition hover:text-emerald-400"
-                >
-                  +91 7211111553
                 </a>
               </li>
               <li className="border-t border-slate-800 pt-2 text-xs text-slate-400">

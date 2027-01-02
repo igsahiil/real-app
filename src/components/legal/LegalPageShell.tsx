@@ -14,7 +14,7 @@ interface LegalPageShellProps {
   intro: string;
   brandName: string;
   email: string;
-  phone: string;
+  phone?: string;
   sections: LegalSection[];
 }
 
@@ -93,10 +93,6 @@ export function LegalPageShell({
             For any questions, data deletion requests, copyright notices, or complaints under the Information Technology Act, 2000 or Digital Personal Data Protection Act, 2023, contact <strong>{brandName}</strong> at{' '}
             <a href={`mailto:${email}`} className="font-semibold underline">
               {email}
-            </a>{' '}
-            or call{' '}
-            <a href={`tel:${phone.replace(/\s+/g, '')}`} className="font-semibold underline">
-              {phone}
             </a>
             .
           </p>
