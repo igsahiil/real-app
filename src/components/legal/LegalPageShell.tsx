@@ -32,7 +32,6 @@ export function LegalPageShell({
   intro,
   brandName,
   email,
-  phone,
   sections,
 }: LegalPageShellProps) {
   return (
